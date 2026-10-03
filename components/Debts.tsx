@@ -76,14 +76,14 @@ export function Debts() {
       {/* Итоги */}
       <div className="grid grid-cols-2 gap-3">
         <Card>
-          <div className="text-[13px] text-label-2">Мне должны</div>
-          <div className="mt-0.5 text-[22px] font-bold text-emerald-600 dark:text-emerald-400">
+          <div className="text-[13px] text-dim">Мне должны</div>
+          <div className={`num mt-1 text-[22px] ${summary.owedToMe > 0 ? "text-accent-text" : ""}`}>
             {formatMoney(summary.owedToMe)}
           </div>
         </Card>
         <Card>
-          <div className="text-[13px] text-label-2">Я должен</div>
-          <div className="mt-0.5 text-[22px] font-bold text-red-600 dark:text-red-400">
+          <div className="text-[13px] text-dim">Я должен</div>
+          <div className="num mt-1 text-[22px]">
             {formatMoney(summary.iOwe)}
           </div>
         </Card>
@@ -104,18 +104,18 @@ export function Debts() {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className="w-full rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+        className="btn-primary w-full min-h-[52px] text-[16px]"
       >
         Добавить долг
       </button>
 
       {debts.length > 2 && (
-        <SearchField value={query} onChange={setQuery} placeholder="Поиск: имя, заметка, сумма…" />
+        <SearchField value={query} onChange={setQuery} placeholder="Имя, заметка, сумма…" />
       )}
 
       {debts.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             Долгов пока нет
           </p>
         </Card>
@@ -123,7 +123,7 @@ export function Debts() {
 
       {q && groups.owedToMe.length + groups.iOwe.length + groups.settled.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             Ничего не найдено
           </p>
         </Card>
@@ -164,11 +164,11 @@ function DebtGroup({
   const { state } = useStore();
   if (list.length === 0) return null;
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   return (
     <div className="mb-4 break-inside-avoid">
-      <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+      <div className="mb-1.5 px-1 label">
         {title}
       </div>
       <Card className="!p-0">
@@ -182,8 +182,8 @@ function DebtGroup({
               key={d.id}
               type="button"
               onClick={() => onOpen(d.id)}
-              className={`block w-full px-4 py-3 text-left active:bg-black/[0.03] dark:active:bg-white/5 ${
-                i > 0 ? "border-t border-[var(--separator)]" : ""
+              className={`block w-full px-4 py-3 text-left active:bg-bg ${
+                i > 0 ? "border-t border-line" : ""
               } ${muted ? "opacity-60" : ""}`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -192,13 +192,13 @@ function DebtGroup({
                 </span>
                 <span className="shrink-0 text-[15px] font-semibold">
                   {settled ? (
-                    <span className="text-label-3">погашен</span>
+                    <span className="text-dim">погашен</span>
                   ) : (
                     formatMoney(out)
                   )}
                 </span>
               </div>
-              <div className="mt-1 flex items-center justify-between text-[13px] text-label-2">
+              <div className="mt-1 flex items-center justify-between text-[13px] text-dim">
                 <span className="truncate">
                   {formatDateShort(d.date)}
                   {d.note ? ` · ${d.note}` : ` · ${accountName(d.accountId)}`}
@@ -217,12 +217,12 @@ function DebtGroup({
                     const urgent = days <= 0;
                     return (
                       <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-medium ${
+                        className={`badge ${
                           urgent
-                            ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                            ? "badge-amber-strong"
                             : soon
-                            ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                            : "bg-black/[0.06] text-label-2 dark:bg-white/10"
+                            ? "badge-amber"
+                            : "badge-neutral"
                         }`}
                       >
                         срок {relativeDayLabel(d.dueDate)}
@@ -263,9 +263,9 @@ function DebtForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
 
   const labelCls =
-    "block text-[13px] font-medium uppercase tracking-wide text-label-2 mb-2";
+    "block label mb-2";
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-3 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -302,10 +302,10 @@ function DebtForm({ onClose }: { onClose: () => void }) {
                 type="button"
                 key={dir}
                 onClick={() => setDirection(dir)}
-                className={`rounded-xl px-3 py-2.5 text-[14px] font-medium ${
+                className={`px-3 py-2.5 text-[14px] font-medium ${
                   direction === dir
-                    ? "bg-brand text-white"
-                    : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                    ? "chip-on"
+                    : "chip"
                 }`}
               >
                 {DIR_LABEL[dir]}
@@ -327,10 +327,10 @@ function DebtForm({ onClose }: { onClose: () => void }) {
               }}
               onWheel={(e) => e.currentTarget.blur()}
               placeholder="0"
-              className="w-auto max-w-[70%] bg-transparent text-center text-[44px] font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-label-3"
+              className="w-auto max-w-[70%] bg-transparent text-center text-[44px] font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-dim"
               required
             />
-            <span className="text-[34px] font-semibold text-label-3">₽</span>
+            <span className="text-[34px] font-semibold text-dim">₽</span>
           </div>
 
           <div>
@@ -359,10 +359,10 @@ function DebtForm({ onClose }: { onClose: () => void }) {
                   type="button"
                   key={a.id}
                   onClick={() => setAccountId(a.id)}
-                  className={`rounded-full px-3.5 py-2 text-sm font-medium transition ${
+                  className={`px-3.5 py-2 text-sm font-medium transition ${
                     accountId === a.id
-                      ? "bg-brand text-white"
-                      : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                      ? "chip-on"
+                      : "chip"
                   }`}
                 >
                   {a.name}
@@ -405,7 +405,7 @@ function DebtForm({ onClose }: { onClose: () => void }) {
           </div>
 
           {error && (
-            <p className="text-center text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="text-center text-error text-[13px] font-medium">
               {error}
             </p>
           )}
@@ -414,13 +414,13 @@ function DebtForm({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-2xl bg-black/[0.06] py-3.5 text-[17px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+              className="btn-quiet flex-1 min-h-[52px] text-[16px]"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="flex-[2] rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+              className="btn-primary flex-[2] min-h-[52px] text-[16px]"
             >
               Сохранить
             </button>
@@ -450,10 +450,10 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
   const paid = debtPaidTotal(debt);
   const settled = isDebtSettled(debt);
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
 
   function addPayment() {
     const sum = Math.abs(
@@ -478,11 +478,11 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          className="text-[15px] font-medium text-brand"
+          className="text-[15px] font-medium text-accent-text"
         >
           ‹ Назад
         </button>
-        <span className="text-[13px] text-label-2">{DIR_LABEL[debt.direction]}</span>
+        <span className="text-[13px] text-dim">{DIR_LABEL[debt.direction]}</span>
       </div>
 
       {/* Шапка */}
@@ -490,12 +490,12 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
         <div className="text-[15px] font-semibold">{debt.person || "Без имени"}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {settled ? (
-            <span className="text-emerald-600 dark:text-emerald-400">Погашен</span>
+            <span className="text-accent-text">Погашен</span>
           ) : (
             <>{formatMoney(out)}</>
           )}
         </div>
-        <div className="mt-2 text-[13px] text-label-2">
+        <div className="mt-2 text-[13px] text-dim">
           {settled
             ? `Вернул всё · ${formatMoney(debt.amount)}`
             : `Осталось из ${formatMoney(debt.amount)} · ${formatDateShort(
@@ -508,7 +508,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
           </div>
         )}
         {debt.note && (
-          <div className="mt-2 text-[13px] text-label-2">{debt.note}</div>
+          <div className="mt-2 text-[13px] text-dim">{debt.note}</div>
         )}
       </Card>
 
@@ -518,7 +518,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
           <span className="text-[15px]">Срок возврата</span>
           <span className="flex items-center gap-2">
             {debt.dueDate && (
-              <span className="text-[13px] text-label-2">
+              <span className="text-[13px] text-dim">
                 {relativeDayLabel(debt.dueDate)}
               </span>
             )}
@@ -528,7 +528,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
               onChange={(e) =>
                 updateDebt(debt.id, { dueDate: e.target.value || undefined })
               }
-              className="rounded-lg bg-black/[0.04] px-2.5 py-1.5 text-[14px] outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100"
+              className="field px-2.5 py-1.5 text-[14px]"
             />
           </span>
         </Card>
@@ -537,7 +537,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
       {/* Записать возврат */}
       {!settled && (
         <Card>
-          <div className="mb-2 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-2 label">
             Записать возврат
           </div>
           <div className="flex gap-2">
@@ -557,7 +557,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
             <button
               type="button"
               onClick={addPayment}
-              className="shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white"
+              className="btn-primary shrink-0 px-4 text-[15px]"
             >
               Внести
             </button>
@@ -568,10 +568,10 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
                 type="button"
                 key={a.id}
                 onClick={() => setPayAccount(a.id)}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                className={`px-3 py-1.5 text-[13px] font-medium ${
                   payAccount === a.id
-                    ? "bg-brand text-white"
-                    : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                    ? "chip-on"
+                    : "chip"
                 }`}
               >
                 {a.name}
@@ -579,14 +579,14 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
             ))}
           </div>
           {payError && (
-            <p className="mt-2 text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-2 text-error text-[13px] font-medium">
               Введите сумму возврата
             </p>
           )}
           <button
             type="button"
             onClick={() => settleDebt(debt.id, payAccount)}
-            className="mt-3 w-full rounded-xl bg-emerald-50 py-2.5 text-[15px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+            className="btn-tint mt-3 w-full text-[15px]"
           >
             Погасить полностью ({formatMoney(out)})
           </button>
@@ -596,7 +596,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
       {/* История возвратов */}
       {debt.payments.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-1.5 px-1 label">
             Возвраты
           </div>
           <Card className="!p-0">
@@ -606,21 +606,21 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
                 <div
                   key={p.id}
                   className={`flex items-center justify-between px-4 py-3 text-[15px] ${
-                    i > 0 ? "border-t border-[var(--separator)]" : ""
+                    i > 0 ? "border-t border-line" : ""
                   }`}
                 >
-                  <span className="text-label-2">
+                  <span className="text-dim">
                     {formatDateShort(p.date)} · {accountName(p.accountId)}
                   </span>
                   <span className="flex items-center gap-3">
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    <span className="font-medium text-accent-text">
                       +{formatMoney(p.amount)}
                     </span>
                     <button
                       type="button"
                       onClick={() => deleteDebtPayment(debt.id, p.id)}
                       aria-label="Удалить возврат"
-                      className="text-label-3"
+                      className="text-dim"
                     >
                       ✕
                     </button>
@@ -641,7 +641,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
               onClose();
             }
           }}
-          className="w-full py-3.5 text-center text-[17px] font-medium text-red-600 dark:text-red-400"
+          className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
         >
           Удалить долг
         </button>

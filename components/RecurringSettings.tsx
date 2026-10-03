@@ -10,13 +10,19 @@ import { Card } from "./ui";
 // Типы для регулярных операций. Кредиты/займы исключаем, перевод тоже: у правила
 // нет счёта-получателя, и «перевод» без него каждый месяц списывал бы деньги в
 // никуда. Раньше «Перевод» здесь был, и выбор его ещё и ронял форму.
+// В три колонки на телефоне полное «Личный расход» не помещается
+const SHORT_TYPE_LABEL: Partial<Record<OpType, string>> = {
+  expense_personal: "Личное",
+  expense_work: "Рабочее",
+};
+
 const REC_TYPES = TYPES.filter(
   (t) => t.type !== "credit_loan" && t.type !== "transfer"
 );
 
 function SettingsTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+    <div className="mb-1.5 px-1 label">
       {children}
     </div>
   );
@@ -31,7 +37,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
     (r) => !r.deleted && r.kind !== "subscription"
   );
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   return (
     <div>
@@ -43,14 +49,14 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
             <div
               key={r.id}
               className={`flex items-center gap-3 px-4 py-2.5 ${
-                i > 0 ? "border-t border-[var(--separator)]" : ""
+                i > 0 ? "border-t border-line" : ""
               } ${r.active === false ? "opacity-50" : ""}`}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-medium">
                   {r.title || r.category}
                 </div>
-                <div className="truncate text-[13px] text-label-2">
+                <div className="truncate text-[13px] text-dim">
                   {formatMoney(r.amount)} · каждое {r.dayOfMonth} число ·{" "}
                   {accountName(r.accountId)}
                 </div>
@@ -61,7 +67,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
                 onChange={(e) =>
                   updateRecurring(r.id, { active: e.target.checked })
                 }
-                className="h-5 w-5 shrink-0 accent-brand"
+                className="h-5 w-5 shrink-0 accent-accent"
                 aria-label="Включено"
               />
               <button
@@ -72,7 +78,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
                   }
                 }}
                 aria-label="Удалить"
-                className="shrink-0 text-label-3"
+                className="shrink-0 text-dim"
               >
                 ✕
               </button>
@@ -90,13 +96,13 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="mt-2 w-full rounded-xl bg-black/[0.04] py-2.5 text-[15px] font-medium text-brand dark:bg-white/[0.06]"
+          className="btn-tint mt-2 w-full text-[15px]"
         >
           + Добавить регулярную операцию
         </button>
       )}
 
-      <p className="mt-1.5 px-1 text-[13px] text-label-2">
+      <p className="mt-1.5 px-1 text-[13px] text-dim">
         Создаётся автоматически каждый месяц в указанное число (начиная с текущего
         месяца).
       </p>
@@ -157,10 +163,10 @@ function RecurringForm({
   }
 
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
+    `px-3 py-1.5 text-[13px] font-medium transition ${
       active
-        ? "bg-brand text-white"
-        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+        ? "chip-on"
+        : "chip"
     }`;
 
   return (
@@ -172,13 +178,13 @@ function RecurringForm({
               key={t.type}
               type="button"
               onClick={() => changeType(t.type)}
-              className={`rounded-xl px-2 py-2 text-[13px] font-medium ${
+              className={`px-2 py-2 text-[13px] font-medium ${
                 type === t.type
-                  ? "bg-brand text-white"
-                  : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                  ? "chip-on"
+                  : "chip"
               }`}
             >
-              {t.label.replace("Расход — ", "")}
+              {SHORT_TYPE_LABEL[t.type] ?? t.label}
             </button>
           ))}
         </div>
@@ -206,7 +212,7 @@ function RecurringForm({
 
         <div className="flex gap-3">
           <div className="flex-1">
-            <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-sm text-ink-2">
               Сумма, ₽
             </label>
             <input
@@ -224,7 +230,7 @@ function RecurringForm({
             />
           </div>
           <div className="flex-1">
-            <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-sm text-ink-2">
               Число месяца
             </label>
             <input
@@ -257,7 +263,7 @@ function RecurringForm({
         </div>
 
         {error && (
-          <p className="text-[13px] font-medium text-red-600 dark:text-red-400">
+          <p className="text-error text-[13px] font-medium">
             {error}
           </p>
         )}
@@ -266,14 +272,14 @@ function RecurringForm({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl bg-black/[0.06] py-2.5 text-[15px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+            className="btn-quiet flex-1 text-[15px]"
           >
             Отмена
           </button>
           <button
             type="button"
             onClick={submit}
-            className="flex-[2] rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white"
+            className="btn-primary flex-[2] text-[15px]"
           >
             Добавить
           </button>

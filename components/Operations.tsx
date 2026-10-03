@@ -13,13 +13,15 @@ import {
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
 
-// Цвет-метка по типу операции
-const TYPE_COLOR: Record<OpType, string> = {
-  income: "#10b981",
-  expense_personal: "#f43f5e",
-  expense_work: "#f59e0b",
-  credit_loan: "#6926E3",
-  transfer: "#0ea5e9",
+// Метка типа операции, роли ERG: доход синим, рабочий расход янтарём,
+// личный и кредит нейтральными, перевод пустой точкой. Остальное говорит
+// знак суммы: плюс у дохода, минус у расхода.
+const TYPE_DOT: Record<OpType, string> = {
+  income: "bg-accent",
+  expense_personal: "bg-dim",
+  expense_work: "bg-amber",
+  credit_loan: "bg-ink-2",
+  transfer: "ring-[1.5px] ring-inset ring-dim",
 };
 
 export function Operations({
@@ -134,7 +136,7 @@ export function Operations({
   }, [monthOps]);
 
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   // Итог расходов за день
   const dayExpense = (ops: Operation[]) =>
@@ -164,7 +166,7 @@ export function Operations({
           <button
             type="button"
             onClick={() => handleDelete(editing.id)}
-            className="w-full py-3.5 text-center text-[17px] font-medium text-red-600 dark:text-red-400"
+            className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
           >
             Удалить операцию
           </button>
@@ -179,7 +181,7 @@ export function Operations({
       <SearchField
         value={query}
         onChange={setQuery}
-        placeholder="Поиск: категория, заметка, сумма…"
+        placeholder="Категория, заметка, сумма…"
       />
 
       {q &&
@@ -191,12 +193,12 @@ export function Operations({
             .filter((o) => o.type === "income")
             .reduce((s, o) => s + o.amount, 0);
           return (
-            <div className="px-1 text-[13px] text-label-2">
-              По всем месяцам · найдено: {monthOps.length}
+            <div className="px-1 text-[13px] text-dim">
+              По всем месяцам, найдено {monthOps.length}
               {spent > 0 && (
                 <>
                   {" · расход "}
-                  <span className="font-medium text-red-600 dark:text-red-400">
+                  <span className="font-medium tabular-nums text-ink">
                     {formatMoney(spent)}
                   </span>
                 </>
@@ -204,7 +206,7 @@ export function Operations({
               {income > 0 && (
                 <>
                   {" · доход "}
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                  <span className="font-medium tabular-nums text-accent-text">
                     {formatMoney(income)}
                   </span>
                 </>
@@ -245,7 +247,7 @@ export function Operations({
 
       {byDay.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             {q ? "Ничего не найдено" : "Операций за этот месяц нет"}
           </p>
         </Card>
@@ -257,11 +259,11 @@ export function Operations({
         return (
           <div key={date} className="mb-3 break-inside-avoid md:mb-4">
             <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="text-[13px] font-medium uppercase tracking-wide text-label-2">
+              <span className="label">
                 {formatDateLong(date)}
               </span>
               {expense > 0 && (
-                <span className="text-[13px] text-label-3">
+                <span className="text-[13px] tabular-nums text-dim">
                   −{formatMoney(expense)}
                 </span>
               )}
@@ -272,24 +274,19 @@ export function Operations({
                   key={op.id}
                   type="button"
                   onClick={() => setEditing(op)}
-                  className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-black/[0.03] dark:active:bg-white/5 ${
-                    idx > 0 ? "border-t border-[var(--separator)]" : ""
+                  className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-bg ${
+                    idx > 0 ? "border-t border-line" : ""
                   }`}
                 >
                   <span
-                    className="h-9 w-9 shrink-0 rounded-full"
-                    style={{ backgroundColor: TYPE_COLOR[op.type] + "22" }}
-                  >
-                    <span
-                      className="mx-auto mt-[14px] block h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: TYPE_COLOR[op.type] }}
-                    />
-                  </span>
+                    aria-hidden
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${TYPE_DOT[op.type]}`}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium">
                       {op.type === "transfer" ? "Перевод" : op.category}
                     </div>
-                    <div className="truncate text-[13px] text-label-2">
+                    <div className="truncate text-[13px] text-dim">
                       {op.type === "transfer"
                         ? `${accountName(op.accountId)} → ${accountName(
                             op.toAccountId ?? ""
@@ -299,7 +296,7 @@ export function Operations({
                     </div>
                   </div>
                   {op.type === "transfer" ? (
-                    <span className="shrink-0 text-[15px] font-semibold text-label-2">
+                    <span className="shrink-0 text-[15px] font-semibold tabular-nums text-dim">
                       {formatMoney(op.amount)}
                     </span>
                   ) : (
@@ -307,7 +304,8 @@ export function Operations({
                       value={operationDelta(op)}
                       showPlus
                       colorPositive
-                      className="shrink-0 text-[15px] font-semibold"
+                      colorNegative={false}
+                      className="shrink-0 text-[15px] font-semibold tabular-nums"
                     />
                   )}
                 </button>
@@ -345,10 +343,10 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] font-medium ${
+      className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[14px] font-medium ${
         active
-          ? "bg-brand text-white"
-          : "bg-black/[0.06] text-slate-600 dark:bg-white/10 dark:text-slate-300"
+          ? "chip-on"
+          : "chip"
       }`}
     >
       {children}

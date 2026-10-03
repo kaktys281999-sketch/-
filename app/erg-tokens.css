@@ -1,0 +1,126 @@
+/* КОПИЯ ИЗ Moe-portfolio/design-system/tokens.css (ERG v1.3.2), снята 03.10.2026.
+   Значения не править здесь. Меняются в tokens.json дизайн-системы ERG, потом
+   файл копируется заново целиком. Сверка грепом с источником перед выкаткой.
+   Тёмная тема включается атрибутом data-theme="dark" на <html>, см. lib/theme.ts. */
+/* ERG TOKENS START v1.3.2 2026-09-12. Сгенерировано design-system/build.py из tokens.json,
+   НЕ править руками. Правится tokens.json, потом python3 design-system/build.py */
+/* примитивы, ярус 1. В носителях не использовать, только роли */
+:root{
+  --erg-blue-faded:#EFF3FB;
+  --erg-blue-pastel:#BCD0FB;
+  --erg-blue-main:#2563EB;
+  --erg-blue-bright:#477EF5;
+  --erg-blue-dark:#1043B2;
+  --erg-amber-faded:#FEF5E7;
+  --erg-amber-pastel:#FBDCA7;
+  --erg-amber-main:#F59E0B;
+  --erg-amber-bright:#FAB338;
+  --erg-amber-dark:#A55C09;
+  --erg-ink:#0F1720;
+  --erg-ink2:#3C4655;
+  --erg-dim:#6B7484;
+  --erg-edge:#8B94A5;
+  --erg-line:#E4E8EF;
+  --erg-bg:#F6F8FB;
+  --erg-paper:#FFFFFF;
+  --erg-white:#FFFFFF;
+  --erg-dark-surface0:#0F1720;
+  --erg-dark-surface1:#161F2A;
+  --erg-dark-surface2:#1E2934;
+  --erg-dark-surface3:#28323F;
+  --erg-dark-text:#FFFFFF;
+  --erg-dark-text2:#B8C1CE;
+  --erg-dark-textDim:#7E8896;
+  --erg-success-main:#1B7A4B;
+  --erg-success-soft:#E9F6F1;
+  --erg-danger-main:#B4341F;
+  --erg-danger-soft:#FDF2F0;
+  --erg-mark-tonal-top:#5B9BFF;
+  --erg-mark-tonal-left:#2563EB;
+  --erg-mark-tonal-right:#1A47A8;
+  --erg-mark-tonalDark-top:#8FBAFF;
+  --erg-mark-tonalDark-left:#477EF5;
+  --erg-mark-tonalDark-right:#1F5AC7;
+  --erg-stage:#8A8F99;
+  --erg-space-1:4px;
+  --erg-space-2:8px;
+  --erg-space-3:16px;
+  --erg-space-4:24px;
+  --erg-space-5:32px;
+  --erg-space-6:48px;
+  --erg-space-7:64px;
+  --erg-space-8:96px;
+  --erg-radius-control:8px;
+  --erg-radius-card:12px;
+  --erg-radius-block:16px;
+  --erg-radius-pill:999px;
+  --erg-radius-round:50%;
+  --erg-border:1px solid #E4E8EF;
+  --erg-touch:44px;
+}
+/* роли, ярус 2. Это имена для носителей */
+:root{
+  --accent:#2563EB;
+  --accent-text:#2563EB;
+  --accent-hover:#1043B2;
+  --accent-dark:#1043B2;
+  --accent-bright:#477EF5;
+  --accent-pastel:#BCD0FB;
+  --accent-soft:#EFF3FB;
+  --accent-soft-text:#1043B2;
+  --on-accent:#FFFFFF;
+  --amber:#F59E0B;
+  --amber-text:#A55C09;
+  --amber-pastel:#FBDCA7;
+  --amber-soft:#FEF5E7;
+  --ink:#0F1720;
+  --ink-2:#3C4655;
+  --dim:#6B7484;
+  --edge:#8B94A5;
+  --line:#E4E8EF;
+  --paper:#FFFFFF;
+  --bg:#F6F8FB;
+  --success:#1B7A4B;
+  --success-soft:#E9F6F1;
+  --danger:#B4341F;
+  --danger-soft:#FDF2F0;
+  --surface-dark:#0F1720;
+  --surface-dark-2:#161F2A;
+  --on-dark:#FFFFFF;
+  --on-dark-2:#B8C1CE;
+  --on-dark-dim:#7E8896;
+  --stage:#8A8F99;
+  --d:'Golos Text', system-ui, sans-serif;
+  --t:'Inter', system-ui, sans-serif;
+  --m:'JetBrains Mono', ui-monospace, monospace;
+}
+[data-theme="dark"]{
+  --accent-text:#477EF5;
+  --accent-hover:#477EF5;
+  --accent-soft:#1E2934;
+  --accent-soft-text:#477EF5;
+  --amber-text:#FAB338;
+  --ink:#FFFFFF;
+  --ink-2:#B8C1CE;
+  --dim:#7E8896;
+  --edge:#28323F;
+  --line:#28323F;
+  --paper:#161F2A;
+  --bg:#0F1720;
+  --success-soft:#1E2934;
+  --danger-soft:#1E2934;
+}
+/* движение, только экраны. Печать без движения, решение 03.09 */
+:root{
+  --m-fast:160ms;
+  --m-quick:240ms;
+  --m-base:420ms;
+  --m-slow:900ms;
+  --m-out:cubic-bezier(.16,1,.3,1);
+  --m-linear:linear;
+  --m-lift:8px;
+  --m-enter:24px;
+  --m-stagger-word:40ms;
+  --m-stagger-row:60ms;
+}
+/* ERG TOKENS END */

@@ -37,18 +37,18 @@ export function SpendingBreakdown({
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="text-[13px] font-medium uppercase tracking-wide text-label-2">
+        <span className="label">
           Расходы по категориям
         </span>
         {total > 0 && (
-          <span className="text-[13px] font-semibold text-label-2">
+          <span className="text-[13px] font-semibold text-dim">
             {formatMoney(total)}
           </span>
         )}
       </div>
       <Card>
       {rows.length === 0 ? (
-        <p className="py-3 text-center text-sm text-label-3">
+        <p className="py-3 text-center text-sm text-dim">
           Расходов в этом месяце пока нет
         </p>
       ) : (
@@ -71,24 +71,18 @@ export function SpendingBreakdown({
                   onClick={() => setExpanded(isOpen ? null : r.category)}
                   className="mb-1 flex w-full items-center justify-between text-sm"
                 >
-                  <span className="flex min-w-0 items-center gap-1 pr-2 text-slate-700 dark:text-slate-200">
-                    <span className="text-[11px] text-label-3">
+                  <span className="flex min-w-0 items-center gap-1 pr-2 text-ink-2">
+                    <span className="text-[11px] text-dim">
                       {isOpen ? "▾" : "▸"}
                     </span>
                     <span className="truncate">{r.category}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="shrink-0 tabular-nums text-dim">
                     {hasBudget ? (
                       <>
                         {formatMoney(b.spent)}{" "}
-                        <span
-                          className={
-                            over
-                              ? "text-red-600 dark:text-red-400"
-                              : "text-slate-400 dark:text-slate-500"
-                          }
-                        >
-                          / {formatMoney(b.effective)}
+                        <span className={over ? "font-medium text-amber-text" : "text-dim"}>
+                          из {formatMoney(b.effective)}
                         </span>
                       </>
                     ) : (
@@ -99,11 +93,9 @@ export function SpendingBreakdown({
                     )}
                   </span>
                 </button>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-line">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      over ? "bg-red-500" : "bg-brand"
-                    }`}
+                    className={`h-full rounded-full ${over ? "bg-amber" : "bg-accent"}`}
                     style={{
                       width: `${fill}%`,
                       opacity: hasBudget ? 1 : 1 - i * 0.12,
@@ -114,11 +106,7 @@ export function SpendingBreakdown({
                   <div className="mt-0.5 flex justify-between text-xs">
                     {b.rollover && b.carry !== 0 ? (
                       <span
-                        className={
-                          b.carry > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-500 dark:text-red-400"
-                        }
+                        className={b.carry > 0 ? "text-accent-text" : "text-amber-text"}
                       >
                         {b.carry > 0
                           ? `+${formatMoney(b.carry)} перенос`
@@ -127,13 +115,7 @@ export function SpendingBreakdown({
                     ) : (
                       <span />
                     )}
-                    <span
-                      className={
-                        over
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-slate-400 dark:text-slate-500"
-                      }
-                    >
+                    <span className={over ? "font-medium text-amber-text" : "text-dim"}>
                       {over
                         ? `превышен на ${formatMoney(b.spent - b.effective)}`
                         : `осталось ${formatMoney(b.remaining)}`}
@@ -141,7 +123,7 @@ export function SpendingBreakdown({
                   </div>
                 )}
                 {isOpen && (
-                  <div className="mt-2 space-y-1.5 border-l-2 border-[var(--separator)] pl-3">
+                  <div className="mt-2 space-y-1.5 border-l-2 border-line pl-3">
                     {categoryNotesBreakdown(state, r.category, month).map((n) => {
                       const noted = n.label !== "(без заметки)";
                       return (
@@ -155,14 +137,14 @@ export function SpendingBreakdown({
                             onClick={() => noted && onOpenNote?.(n.label)}
                             className={`min-w-0 truncate text-left ${
                               noted && onOpenNote
-                                ? "text-brand"
-                                : "text-label-2"
+                                ? "text-accent-text"
+                                : "text-dim"
                             }`}
                           >
                             {n.label}
-                            <span className="text-label-3"> · {n.count}×</span>
+                            <span className="text-dim"> · {n.count}×</span>
                           </button>
-                          <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
+                          <span className="shrink-0 tabular-nums text-dim">
                             {formatMoney(n.total)}
                           </span>
                         </div>

@@ -74,6 +74,12 @@ export default function Home() {
     setTab("operations");
   }
 
+  // Новая вкладка открывается сверху. Раньше она наследовала прокрутку
+  // прошлой и открывалась где-то в середине списка.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
+
   // Текущий месяц и работа с localStorage — только на клиенте, чтобы
   // статически отрендеренный HTML не расходился с гидрацией.
   useEffect(() => {
@@ -85,7 +91,7 @@ export default function Home() {
   // Спокойный экран загрузки
   if (!month) {
     return (
-      <main className="flex min-h-screen items-center justify-center text-[15px] text-label-3">
+      <main className="flex min-h-screen items-center justify-center text-[15px] text-dim">
         Загрузка…
       </main>
     );
@@ -96,9 +102,9 @@ export default function Home() {
   return (
     <main className="flex min-h-screen flex-col">
       {/* ===== Десктоп: верхняя панель вкладок ===== */}
-      <header className="sticky top-0 z-20 hidden border-b border-[var(--separator)] bg-[var(--bg)]/80 backdrop-blur-xl md:block">
+      <header className="bar sticky top-0 z-20 hidden border-b border-line md:block">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
-          <span className="text-[19px] font-bold tracking-tight">Финансы</span>
+          <span className="font-display text-[20px] font-extrabold tracking-[-0.02em]">Финансы</span>
           <nav className="flex items-center gap-1">
             {TABS.map(({ id, label, Icon }) => {
               const active = tab === id;
@@ -107,10 +113,8 @@ export default function Home() {
                   key={id}
                   type="button"
                   onClick={() => goTab(id)}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[14px] font-medium transition ${
-                    active
-                      ? "bg-brand text-white shadow-sm"
-                      : "text-label-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.07]"
+                  className={`flex min-h-[36px] items-center gap-1.5 rounded-control px-3 text-[14px] font-medium transition-colors duration-fast ${
+                    active ? "chip-on" : "text-ink-2 hover:bg-bg"
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px]" />
@@ -126,10 +130,10 @@ export default function Home() {
         </div>
       </header>
 
-      {/* ===== Телефон: крупный заголовок iOS ===== */}
-      <header className="sticky top-0 z-10 bg-[var(--bg)]/80 px-4 pb-1 pt-3 backdrop-blur-xl md:hidden">
+      {/* ===== Телефон: заголовок раздела ===== */}
+      <header className="bar sticky top-0 z-10 px-4 pb-2 pt-3 md:hidden">
         <div className="flex items-end justify-between">
-          <h1 className="text-[34px] font-bold leading-tight tracking-tight">
+          <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.025em]">
             {title}
           </h1>
           <div className="flex items-center gap-2 pb-1.5">
@@ -141,7 +145,7 @@ export default function Home() {
 
       <div className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pb-28 pt-1 md:max-w-5xl md:px-6 md:pb-12 md:pt-6">
         {/* Десктоп: заголовок раздела */}
-        <h1 className="hidden text-[28px] font-bold leading-tight tracking-tight md:block">
+        <h1 className="hidden font-display text-[28px] font-bold leading-[1.1] tracking-[-0.025em] md:block">
           {title}
         </h1>
 
@@ -202,7 +206,7 @@ export default function Home() {
       </div>
 
       {/* ===== Телефон: нижняя панель вкладок ===== */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--separator)] bg-[var(--card)]/85 backdrop-blur-xl md:hidden">
+      <nav className="bar-paper fixed inset-x-0 bottom-0 z-10 border-t border-line md:hidden">
         <div className="mx-auto flex max-w-md px-0.5 pb-[env(safe-area-inset-bottom)]">
           {TABS.map(({ id, label, Icon }) => {
             const active = tab === id;
@@ -213,8 +217,8 @@ export default function Home() {
                 onClick={() => goTab(id)}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-w-0 flex-1 flex-col items-center gap-1 pb-1.5 pt-2 transition-colors ${
-                  active ? "text-brand" : "text-slate-400 dark:text-slate-500"
+                className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 pb-1.5 pt-2 transition-colors duration-fast ${
+                  active ? "text-accent-text" : "text-dim"
                 }`}
               >
                 <Icon className="h-[23px] w-[23px]" />

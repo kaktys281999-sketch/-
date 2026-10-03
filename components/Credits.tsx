@@ -48,27 +48,27 @@ export function Credits() {
   if (open) return <CreditDetail credit={open} onClose={() => setOpenId(null)} />;
 
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   return (
     <div className="space-y-4">
       {/* Итоги */}
       <div className="grid grid-cols-2 gap-3">
         <Card>
-          <div className="text-[13px] text-label-2">Осталось выплатить</div>
-          <div className="mt-0.5 text-[22px] font-bold">
+          <div className="text-[13px] text-dim">Осталось выплатить</div>
+          <div className="num mt-1 text-[22px]">
             {formatMoney(agg.remaining)}
           </div>
         </Card>
         <Card>
-          <div className="text-[13px] text-label-2">Ближайший платёж</div>
+          <div className="text-[13px] text-dim">Ближайший платёж</div>
           <div className="mt-0.5 text-[17px] font-semibold">
             {agg.nextPaymentDate
               ? `${formatMoney(agg.nextPaymentAmount)}`
-              : "—"}
+              : "нет"}
           </div>
           {agg.nextPaymentDate && (
-            <div className="text-[13px] text-label-2">
+            <div className="text-[13px] text-dim">
               {formatDateShort(agg.nextPaymentDate)}
             </div>
           )}
@@ -78,18 +78,18 @@ export function Credits() {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className="w-full rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+        className="btn-primary w-full min-h-[52px] text-[16px]"
       >
         Добавить кредит
       </button>
 
       {credits.length > 2 && (
-        <SearchField value={query} onChange={setQuery} placeholder="Поиск: название, заметка…" />
+        <SearchField value={query} onChange={setQuery} placeholder="Название, заметка…" />
       )}
 
       {credits.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             Кредитов пока нет
           </p>
         </Card>
@@ -97,7 +97,7 @@ export function Credits() {
 
       {q && active.length + paidOff.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             Ничего не найдено
           </p>
         </Card>
@@ -118,7 +118,7 @@ export function Credits() {
 
       {paidOff.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-1.5 px-1 label">
             Погашенные
           </div>
           <div className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
@@ -165,13 +165,13 @@ function CreditCard({
       <button
         type="button"
         onClick={onOpen}
-        className="block w-full px-4 pb-2 pt-3 text-left active:bg-black/[0.03] dark:active:bg-white/5"
+        className="block w-full px-4 pb-2 pt-3 text-left active:bg-bg"
       >
         <div className="flex items-center justify-between gap-3">
           <span className="truncate text-[15px] font-medium">{c.name}</span>
           <span className="shrink-0 text-[15px] font-semibold">
             {isPaidOff ? (
-              <span className="text-emerald-600 dark:text-emerald-400">
+              <span className="text-accent-text">
                 погашен
               </span>
             ) : (
@@ -179,7 +179,7 @@ function CreditCard({
             )}
           </span>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-label-2">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-dim">
           <span>
             платёж {formatMoney(c.payment)} · {paidCount} из {c.count}
             {nextPaymentDate ? ` · ${formatDateShort(nextPaymentDate)}` : ""}
@@ -190,10 +190,10 @@ function CreditCard({
               const urgent = daysUntil(nextPaymentDate) <= 0;
               return (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${
+                  className={`badge ${
                     urgent
-                      ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                      ? "badge-amber-strong"
+                      : "badge-amber"
                   }`}
                 >
                   {relativeDayLabel(nextPaymentDate)}
@@ -206,11 +206,11 @@ function CreditCard({
         </div>
       </button>
       {!isPaidOff && onQuickPay && (
-        <div className="border-t border-[var(--separator)] px-3 py-2">
+        <div className="border-t border-line px-3 py-2">
           <button
             type="button"
             onClick={onQuickPay}
-            className="w-full rounded-xl bg-brand/10 py-2 text-[14px] font-semibold text-brand active:bg-brand/20"
+            className="btn-tint w-full min-h-[40px] text-[14px]"
           >
             Внести платёж… {formatMoney(c.payment)} ({accountName(
               payAccountFor(c)
@@ -243,9 +243,9 @@ function CreditForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
 
   const labelCls =
-    "block text-[13px] font-medium uppercase tracking-wide text-label-2 mb-2";
+    "block label mb-2";
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-3 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
   const num = (s: string) => Math.abs(Number(s.replace(/\s/g, "").replace(",", ".")));
 
   function submit(e: React.FormEvent) {
@@ -350,12 +350,12 @@ function CreditForm({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          <label className="flex items-start gap-2 rounded-xl bg-black/[0.04] px-3.5 py-3 text-[14px] text-label-2 dark:bg-white/[0.06]">
+          <label className="flex items-start gap-2 rounded-xl bg-bg px-3.5 py-3 text-[14px] text-dim">
             <input
               type="checkbox"
               checked={receivedAffectsBalance}
               onChange={(e) => setReceivedAffectsBalance(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
             />
             <span>
               Зачислить полученную сумму на выбранный счёт. Для рассрочки без
@@ -371,10 +371,10 @@ function CreditForm({ onClose }: { onClose: () => void }) {
                   type="button"
                   key={a.id}
                   onClick={() => setAccountId(a.id)}
-                  className={`rounded-full px-3.5 py-2 text-sm font-medium transition ${
+                  className={`px-3.5 py-2 text-sm font-medium transition ${
                     accountId === a.id
-                      ? "bg-brand text-white"
-                      : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                      ? "chip-on"
+                      : "chip"
                   }`}
                 >
                   {a.name}
@@ -395,7 +395,7 @@ function CreditForm({ onClose }: { onClose: () => void }) {
           </div>
 
           {error && (
-            <p className="text-center text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="text-center text-error text-[13px] font-medium">
               {error}
             </p>
           )}
@@ -404,13 +404,13 @@ function CreditForm({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-2xl bg-black/[0.06] py-3.5 text-[17px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+              className="btn-quiet flex-1 min-h-[52px] text-[16px]"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="flex-[2] rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+              className="btn-primary flex-[2] min-h-[52px] text-[16px]"
             >
               Сохранить
             </button>
@@ -435,9 +435,9 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
   const [editing, setEditing] = useState(false);
 
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
 
   function addPayment() {
     const sum = Math.abs(Number(payAmount.replace(/\s/g, "").replace(",", ".")));
@@ -460,14 +460,14 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
         <button
           type="button"
           onClick={onClose}
-          className="text-[15px] font-medium text-brand"
+          className="text-[15px] font-medium text-accent-text"
         >
           ‹ Назад
         </button>
         <button
           type="button"
           onClick={() => setEditing((e) => !e)}
-          className="text-[15px] font-medium text-brand"
+          className="text-[15px] font-medium text-accent-text"
         >
           {editing ? "Готово" : "Изменить"}
         </button>
@@ -478,12 +478,12 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
         <div className="text-[15px] font-semibold">{credit.name}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {v.isPaidOff ? (
-            <span className="text-emerald-600 dark:text-emerald-400">Погашен</span>
+            <span className="text-accent-text">Погашен</span>
           ) : (
             formatMoney(v.remaining)
           )}
         </div>
-        <div className="mt-2 text-[13px] text-label-2">
+        <div className="mt-2 text-[13px] text-dim">
           {v.isPaidOff
             ? `Выплачено ${formatMoney(v.paid)}`
             : `Осталось из ${formatMoney(v.totalDue)} · платёж ${formatMoney(
@@ -496,24 +496,24 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
           </div>
         )}
         {v.overpay !== 0 && credit.received > 0 && (
-          <div className="mt-2 text-[13px] text-label-2">
+          <div className="mt-2 text-[13px] text-dim">
             Переплата {formatMoney(v.overpay)}
           </div>
         )}
         {credit.receivedAffectsBalance && credit.received > 0 && (
-          <div className="mt-2 text-[13px] text-label-2">
+          <div className="mt-2 text-[13px] text-dim">
             Получено на {accountName(credit.receivedAccountId || credit.accountId)}
           </div>
         )}
         {credit.note && (
-          <div className="mt-2 text-[13px] text-label-2">{credit.note}</div>
+          <div className="mt-2 text-[13px] text-dim">{credit.note}</div>
         )}
       </Card>
 
       {/* Внести платёж */}
       {!v.isPaidOff && !editing && (
         <Card>
-          <div className="mb-2 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-2 label">
             Внести платёж
           </div>
           <div className="flex gap-2">
@@ -533,7 +533,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
             <button
               type="button"
               onClick={addPayment}
-              className="shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white"
+              className="btn-primary shrink-0 px-4 text-[15px]"
             >
               Внести
             </button>
@@ -544,10 +544,10 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 type="button"
                 key={a.id}
                 onClick={() => setPayAccount(a.id)}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                className={`px-3 py-1.5 text-[13px] font-medium ${
                   payAccount === a.id
-                    ? "bg-brand text-white"
-                    : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                    ? "chip-on"
+                    : "chip"
                 }`}
               >
                 {a.name}
@@ -555,7 +555,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
             ))}
           </div>
           {payError && (
-            <p className="mt-2 text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-2 text-error text-[13px] font-medium">
               Введите сумму платежа
             </p>
           )}
@@ -567,7 +567,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
         <Card>
           <div className="space-y-3">
             <div>
-              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+              <label className="mb-1 block text-sm text-ink-2">
                 Название
               </label>
               <input
@@ -579,7 +579,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
             </div>
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Платёж, ₽
                 </label>
                 <NumberInput
@@ -589,7 +589,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 />
               </div>
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Платежей
                 </label>
                 <NumberInput
@@ -602,7 +602,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
             </div>
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Получено, ₽
                 </label>
                 <NumberInput
@@ -612,7 +612,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 />
               </div>
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Дата получения
                 </label>
                 <input
@@ -626,7 +626,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+              <label className="mb-1 block text-sm text-ink-2">
                 Счёт для платежей
               </label>
               <div className="flex flex-wrap gap-2">
@@ -635,10 +635,10 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                     type="button"
                     key={a.id}
                     onClick={() => updateCredit(credit.id, { accountId: a.id })}
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                    className={`px-3 py-1.5 text-[13px] font-medium ${
                       credit.accountId === a.id
-                        ? "bg-brand text-white"
-                        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                        ? "chip-on"
+                        : "chip"
                     }`}
                   >
                     {a.name}
@@ -646,7 +646,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 ))}
               </div>
             </div>
-            <label className="flex items-start gap-2 text-[15px] text-label-2">
+            <label className="flex items-start gap-2 text-[15px] text-dim">
               <input
                 type="checkbox"
                 checked={!!credit.receivedAffectsBalance}
@@ -656,13 +656,13 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                     receivedAccountId: credit.receivedAccountId || credit.accountId,
                   })
                 }
-                className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
               />
               <span>Зачислять полученную сумму на баланс счёта</span>
             </label>
             {credit.receivedAffectsBalance && (
               <div>
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Счёт получения
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -673,10 +673,10 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                       onClick={() =>
                         updateCredit(credit.id, { receivedAccountId: a.id })
                       }
-                      className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                      className={`px-3 py-1.5 text-[13px] font-medium ${
                         (credit.receivedAccountId || credit.accountId) === a.id
-                          ? "bg-brand text-white"
-                          : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                          ? "chip-on"
+                          : "chip"
                       }`}
                     >
                       {a.name}
@@ -692,7 +692,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
       {/* Расписание */}
       {credit.paymentDates.length > 0 && !editing && (
         <div>
-          <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-1.5 px-1 label">
             Расписание
           </div>
           <Card className="!p-0">
@@ -702,17 +702,17 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 <div
                   key={d}
                   className={`flex items-center justify-between px-4 py-2.5 text-[15px] ${
-                    i > 0 ? "border-t border-[var(--separator)]" : ""
+                    i > 0 ? "border-t border-line" : ""
                   }`}
                 >
-                  <span className={done ? "text-label-3 line-through" : ""}>
+                  <span className={done ? "text-dim line-through" : ""}>
                     {formatDateLong(d)}
                   </span>
                   <span
                     className={
                       done
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-label-2"
+                        ? "text-accent-text"
+                        : "text-dim"
                     }
                   >
                     {done ? "оплачено" : formatMoney(credit.payment)}
@@ -727,7 +727,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
       {/* История платежей */}
       {credit.payments.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-1.5 px-1 label">
             Платежи
           </div>
           <Card className="!p-0">
@@ -737,10 +737,10 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                 <div
                   key={p.id}
                   className={`flex items-center justify-between px-4 py-3 text-[15px] ${
-                    i > 0 ? "border-t border-[var(--separator)]" : ""
+                    i > 0 ? "border-t border-line" : ""
                   }`}
                 >
-                  <span className="text-label-2">
+                  <span className="text-dim">
                     {formatDateShort(p.date)} · {accountName(p.accountId)}
                   </span>
                   <span className="flex items-center gap-3">
@@ -749,7 +749,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                       type="button"
                       onClick={() => deleteCreditPayment(credit.id, p.id)}
                       aria-label="Удалить платёж"
-                      className="text-label-3"
+                      className="text-dim"
                     >
                       ✕
                     </button>
@@ -770,7 +770,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
               onClose();
             }
           }}
-          className="w-full py-3.5 text-center text-[17px] font-medium text-red-600 dark:text-red-400"
+          className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
         >
           Удалить кредит
         </button>

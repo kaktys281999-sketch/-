@@ -77,7 +77,7 @@ export function NumberInput({
   );
 }
 
-// Поле поиска в стиле iOS с иконкой и кнопкой очистки
+// Поле поиска с иконкой и кнопкой очистки, поле ERG (граница line, фокус кольцом)
 export function SearchField({
   value,
   onChange,
@@ -94,7 +94,7 @@ export function SearchField({
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-label-3"
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dim"
       >
         <circle cx="11" cy="11" r="7" />
         <path d="M21 21l-4-4" strokeLinecap="round" />
@@ -104,14 +104,14 @@ export function SearchField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl bg-black/[0.04] py-2.5 pl-9 pr-9 text-[15px] outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100"
+        className="field min-h-[44px] w-full py-2.5 pl-9 pr-9 text-[15px]"
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Очистить"
-          className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-label-3 active:bg-black/10 dark:active:bg-white/10"
+          className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-dim active:bg-bg"
         >
           ✕
         </button>
@@ -120,8 +120,9 @@ export function SearchField({
   );
 }
 
-// Мини-столбчатый график (спарклайн): + зелёным вверх, − красным вниз,
+// Мини-столбчатый график (спарклайн): плюс синим вверх, минус янтарём вниз,
 // относительно максимума по модулю. Тянется на всю ширину контейнера.
+// Красного и зелёного в палитре ERG нет: минус это повод посмотреть, а не тревога.
 export function Sparkline({
   values,
   className = "",
@@ -157,7 +158,7 @@ export function Sparkline({
             y={y}
             width={barW}
             height={h}
-            fill={v >= 0 ? "#10b981" : "#f43f5e"}
+            fill={v >= 0 ? "var(--accent)" : "var(--amber)"}
           />
         );
       })}
@@ -173,24 +174,26 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`ios-card p-4 ${className}`}>{children}</div>
+    <div className={`card p-4 ${className}`}>{children}</div>
   );
 }
 
-// iOS-цвета акцентов (системный фиолетовый/зелёный/красный)
+// Полоска прогресса: дорожка line, заполнение accent
 export function ProgressBarThin({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+    <div className="h-2 w-full overflow-hidden rounded-full bg-line">
       <div
-        className="h-full rounded-full bg-brand transition-all"
+        className="h-full rounded-full bg-accent"
         style={{ width: `${clamped}%` }}
       />
     </div>
   );
 }
 
-// Денежная сумма: отрицательные — красным, опц. положительные — зелёным
+// Денежная сумма. Минус по умолчанию янтарём (повод посмотреть), плюс по
+// желанию синим. Красного и зелёного в палитре ERG нет. Где минус обычен
+// (платежи, расходы), его не красим: colorNegative={false}.
 export function Money({
   value,
   className = "",
@@ -209,18 +212,17 @@ export function Money({
   const text =
     showPlus && value > 0 ? `+${formatMoney(value)}` : formatMoney(value);
   let color = "";
-  if (colorNegative && negative) color = "text-red-600 dark:text-red-400";
-  else if (colorPositive && positive)
-    color = "text-emerald-600 dark:text-emerald-400";
+  if (colorNegative && negative) color = "text-amber-text";
+  else if (colorPositive && positive) color = "text-accent-text";
   return <span className={`${color} ${className}`}>{text}</span>;
 }
 
 export function ProgressBar({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
       <div
-        className="h-full rounded-full bg-brand transition-all"
+        className="h-full rounded-full bg-accent"
         style={{ width: `${clamped}%` }}
       />
     </div>

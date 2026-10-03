@@ -48,7 +48,7 @@ export function AddOperation({
       return;
     }
     const accName = (id?: string) =>
-      state.accounts.find((a) => a.id === id)?.name ?? "—";
+      state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
     const title =
       draft.note?.trim() ||
       (isTransfer
@@ -68,7 +68,7 @@ export function AddOperation({
   return (
     <div className="space-y-4">
       {lastAddedDate && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <div className="flex items-center justify-between gap-3 rounded-block bg-accent-soft px-4 py-3 text-sm font-medium text-accent-soft-text">
           <span>Операция добавлена ✓</span>
           <button
             type="button"
@@ -84,13 +84,13 @@ export function AddOperation({
       {templates.length > 0 && (
         <div>
           <div className="mb-1.5 flex items-center justify-between px-1">
-            <span className="text-[13px] font-medium uppercase tracking-wide text-label-2">
+            <span className="label">
               Частые операции
             </span>
             <button
               type="button"
               onClick={() => setManageTpl((v) => !v)}
-              className="text-[13px] font-medium text-brand"
+              className="text-[13px] font-medium text-accent-text"
             >
               {manageTpl ? "Готово" : "Изменить"}
             </button>
@@ -101,7 +101,7 @@ export function AddOperation({
                 <button
                   type="button"
                   onClick={() => !manageTpl && useTemplate(t)}
-                  className="rounded-full bg-black/[0.06] px-3.5 py-2 text-[14px] font-medium dark:bg-white/10"
+                  className="chip min-h-[40px] px-3.5 text-[14px] font-medium"
                 >
                   {t.title}
                 </button>
@@ -110,7 +110,7 @@ export function AddOperation({
                     type="button"
                     onClick={() => deleteTemplate(t.id)}
                     aria-label="Удалить шаблон"
-                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[11px] font-bold text-white"
+                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-control bg-ink text-[11px] font-bold text-paper"
                   >
                     ✕
                   </button>
@@ -142,7 +142,7 @@ export function AddOperation({
           type="button"
           onClick={saveAsTemplate}
           disabled={!draft || draft.amount <= 0}
-          className="w-full py-3.5 text-center text-[17px] font-medium text-brand disabled:opacity-40"
+          className="btn-ghost w-full min-h-[52px] text-[16px] disabled:opacity-40"
         >
           Сохранить как шаблон
         </button>

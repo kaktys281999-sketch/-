@@ -180,7 +180,7 @@ function operationPeriod(state: AppState): string {
     .map((o) => o.date)
     .sort();
   if (!dates.length) return "операций нет";
-  return `${dates[0]} — ${dates[dates.length - 1]}`;
+  return `с ${dates[0]} по ${dates[dates.length - 1]}`;
 }
 
 function categoryRows(
@@ -317,8 +317,8 @@ export function aiContextMarkdown(state: AppState, today: string): string {
   return [
     "# Финансовый контекст",
     "",
-    `Дата выгрузки: ${today}.`,
-    "Файл обезличен: названия счетов и банков не включены; кредиты, кредитки и долги подписаны без имен.",
+    `Дата выгрузки ${today}.`,
+    "Файл обезличен. Названия счетов и банков не включены, кредиты, кредитки и долги подписаны без имён.",
     "Переводы между своими счетами не считаются доходом или расходом.",
     "",
     "## Общая картина",

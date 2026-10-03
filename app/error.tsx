@@ -22,26 +22,26 @@ export default function Error({
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="text-[20px] font-bold">Что-то пошло не так</div>
-      <p className="text-[15px] text-label-2">
+      <div className="font-display text-[22px] font-bold tracking-[-0.01em]">Что-то пошло не так</div>
+      <p className="text-[15px] text-dim">
         Экран не смог открыться. Ваши операции и счета на месте, они хранятся
         отдельно и не пострадали.
       </p>
       {error?.message && (
-        <p className="break-words text-[13px] text-label-3">{error.message}</p>
+        <p className="break-words text-[13px] text-dim">{error.message}</p>
       )}
       <div className="flex w-full flex-col gap-2">
         <button
           type="button"
           onClick={reset}
-          className="w-full rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+          className="btn-primary w-full min-h-[52px] text-[16px]"
         >
           Попробовать снова
         </button>
         <button
           type="button"
           onClick={resetFormMemory}
-          className="w-full rounded-2xl bg-black/[0.06] py-3.5 text-[17px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+          className="btn-quiet w-full min-h-[52px] text-[16px]"
         >
           Сбросить память формы и перезагрузить
         </button>

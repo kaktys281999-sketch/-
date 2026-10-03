@@ -31,8 +31,8 @@ export function Settings() {
   const primaryId =
     state.primaryAccountId ?? state.accounts[0]?.id ?? "";
 
-  const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+  // Размер и отступы задаёт каждое поле само: узкие поля сумм стоят в строке
+  const fieldCls = "field";
 
   return (
     <div className="space-y-5">
@@ -49,17 +49,17 @@ export function Settings() {
               key={a.id}
               type="button"
               onClick={() => setPrimaryAccount(a.id)}
-              className={`rounded-full px-3.5 py-2 text-[14px] font-medium transition ${
+              className={`px-3.5 py-2 text-[14px] font-medium transition ${
                 primaryId === a.id
-                  ? "bg-brand text-white"
-                  : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                  ? "chip-on"
+                  : "chip"
               }`}
             >
               {a.name}
             </button>
           ))}
         </div>
-        <p className="mt-1.5 px-1 text-[13px] text-label-2">
+        <p className="mt-1.5 px-1 text-[13px] text-dim">
           Подставляется по умолчанию при добавлении операций и долгов.
         </p>
       </div>
@@ -82,7 +82,7 @@ export function Settings() {
                 "text/markdown;charset=utf-8"
               );
             }}
-            className="w-full py-3.5 text-center text-[17px] font-medium text-brand"
+            className="w-full py-3.5 text-center text-[17px] font-medium text-accent-text"
           >
             Скачать контекст для ИИ (MD)
           </button>
@@ -96,7 +96,7 @@ export function Settings() {
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-[var(--separator)] py-3.5 text-center text-[17px] font-medium text-brand"
+            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
           >
             Скачать операции (CSV)
           </button>
@@ -110,7 +110,7 @@ export function Settings() {
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-[var(--separator)] py-3.5 text-center text-[17px] font-medium text-brand"
+            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
           >
             Скачать долги (CSV)
           </button>
@@ -124,7 +124,7 @@ export function Settings() {
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-[var(--separator)] py-3.5 text-center text-[17px] font-medium text-brand"
+            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
           >
             Скачать кредиты (CSV)
           </button>
@@ -139,13 +139,13 @@ export function Settings() {
                 resetAll();
               }
             }}
-            className="w-full border-t border-[var(--separator)] py-3.5 text-center text-[17px] font-medium text-red-600 dark:text-red-400"
+            className="text-error w-full min-h-[52px] border-t border-line text-center text-[16px] font-semibold active:bg-bg"
           >
             Сбросить все данные
           </button>
         </Card>
-        <p className="mt-1.5 px-1 text-[13px] text-label-2">
-          CSV открывается в Excel и Google Таблицах — удобно как резервная копия.
+        <p className="mt-1.5 px-1 text-[13px] text-dim">
+          CSV открывается в Excel и Google Таблицах, удобно как резервная копия.
         </p>
       </div>
     </div>
@@ -176,10 +176,10 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
   const canAddAccount = Boolean(trimmedNewName) && !duplicateAccount;
 
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-[13px] font-medium ${
+    `px-3 py-1.5 text-[13px] font-medium ${
       active
-        ? "bg-brand text-white"
-        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+        ? "chip-on"
+        : "chip"
     }`;
 
   function num(s: string) {
@@ -221,7 +221,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, 8);
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
   const replacementAccount = (id: string) =>
     state.accounts.find(
       (a) => a.id !== id && a.id === state.primaryAccountId
@@ -253,7 +253,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
           <div
             key={a.id}
             className={`px-4 py-2.5 ${
-              i > 0 ? "border-t border-[var(--separator)]" : ""
+              i > 0 ? "border-t border-line" : ""
             }`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -266,7 +266,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 onRename={(name) => renameAccount(a.id, name)}
               />
               <div className="shrink-0 text-right">
-                <div className="mb-1 text-[11px] uppercase text-label-3">
+                <div className="mb-1 text-[11px] uppercase text-dim">
                   {a.kind === "credit_card" ? "Долг" : "Остаток"}
                 </div>
                 <NumberInput
@@ -282,7 +282,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                       a.kind === "credit_card" ? -Math.abs(n) : n
                     )
                   }
-                  className={`${fieldCls} w-28 shrink-0 text-right`}
+                  className={`${fieldCls} w-28 shrink-0 px-3 py-2 text-right tabular-nums`}
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
               </button>
               {a.kind === "credit_card" && (
                 <>
-                  <span className="text-[13px] text-label-2">лимит</span>
+                  <span className="text-[13px] text-dim">лимит</span>
                   <NumberInput
                     value={Math.round(a.creditLimit ?? 0)}
                     onCommit={(n) =>
@@ -327,7 +327,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                     }
                     className={`${fieldCls} w-24 px-2 py-1.5 text-right text-[13px]`}
                   />
-                  <span className="text-[13px] text-label-2">оплата</span>
+                  <span className="text-[13px] text-dim">оплата</span>
                   <NumberInput
                     integer
                     value={a.creditPaymentDay ?? 25}
@@ -341,13 +341,13 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                     }
                     className={`${fieldCls} w-16 px-2 py-1.5 text-center text-[13px]`}
                   />
-                  <span className="text-[13px] text-label-2">числа</span>
+                  <span className="text-[13px] text-dim">числа</span>
                   {(a.creditLimit ?? 0) > 0 && (
                     <span
                       className={`text-[13px] ${
                         creditCardAvailable(state, a.id) >= 0
-                          ? "text-label-2"
-                          : "text-red-600 dark:text-red-400"
+                          ? "text-dim"
+                          : "font-medium text-amber-text"
                       }`}
                     >
                       доступно {formatMoney(creditCardAvailable(state, a.id))}
@@ -359,11 +359,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 type="button"
                 disabled={!replacementAccount(a.id)}
                 onClick={() => handleDeleteAccount(a.id)}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
-                  replacementAccount(a.id)
-                    ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-300"
-                    : "cursor-not-allowed bg-black/[0.04] text-label-3 dark:bg-white/10"
-                }`}
+                className="btn-quiet min-h-[32px] px-3 text-[13px]"
               >
                 Удалить
               </button>
@@ -372,7 +368,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
         ))}
         {/* Добавить счёт */}
         <form
-          className="space-y-3 border-t border-[var(--separator)] px-4 py-3"
+          className="space-y-3 border-t border-line px-4 py-3"
           onSubmit={(e) => {
             e.preventDefault();
             submitAccount();
@@ -398,7 +394,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
             </button>
           </div>
           <div>
-            <label className="mb-1 block text-[13px] font-medium text-label-2">
+            <label className="mb-1 block text-[13px] font-medium text-dim">
               Название
             </label>
             <input
@@ -409,7 +405,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
               autoComplete="off"
               enterKeyHint="done"
               aria-invalid={duplicateAccount}
-              className={fieldCls}
+              className={`${fieldCls} min-h-[44px] w-full px-3.5 py-2.5`}
             />
           </div>
           <div
@@ -418,7 +414,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
             }`}
           >
             <div>
-              <label className="mb-1 block text-[13px] font-medium text-label-2">
+              <label className="mb-1 block text-[13px] font-medium text-dim">
                 {newKind === "credit_card" ? "Текущий долг, ₽" : "Остаток, ₽"}
               </label>
               <input
@@ -428,13 +424,13 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 onChange={(e) => setNewBalance(e.target.value)}
                 onWheel={(e) => e.currentTarget.blur()}
                 placeholder="0"
-                className={`${fieldCls} text-right`}
+                className={`${fieldCls} min-h-[44px] w-full px-3.5 py-2.5 text-right`}
               />
             </div>
             {newKind === "credit_card" && (
               <>
                 <div>
-                  <label className="mb-1 block text-[13px] font-medium text-label-2">
+                  <label className="mb-1 block text-[13px] font-medium text-dim">
                     Лимит, ₽
                   </label>
                   <input
@@ -445,11 +441,11 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                     onChange={(e) => setNewCreditLimit(e.target.value)}
                     onWheel={(e) => e.currentTarget.blur()}
                     placeholder="0"
-                    className={`${fieldCls} text-right`}
+                    className={`${fieldCls} min-h-[44px] w-full px-3.5 py-2.5 text-right`}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[13px] font-medium text-label-2">
+                  <label className="mb-1 block text-[13px] font-medium text-dim">
                     День оплаты
                   </label>
                   <input
@@ -461,40 +457,36 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                     onChange={(e) => setNewPaymentDay(e.target.value)}
                     onWheel={(e) => e.currentTarget.blur()}
                     aria-label="День оплаты кредитной карты"
-                    className={`${fieldCls} text-center`}
+                    className={`${fieldCls} min-h-[44px] w-full px-3.5 py-2.5 text-center`}
                   />
                 </div>
               </>
             )}
           </div>
           {duplicateAccount && (
-            <p className="text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="text-error text-[13px] font-medium">
               Такой счёт уже есть.
             </p>
           )}
           <div className="flex items-center justify-between gap-3">
             {!trimmedNewName && (
-              <span className="text-[13px] text-label-2">Название обязательно</span>
+              <span className="text-[13px] text-dim">Название обязательно</span>
             )}
             <button
               type="submit"
               disabled={!canAddAccount}
-              className={`ml-auto shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold transition ${
-                canAddAccount
-                  ? "bg-brand text-white shadow-sm active:scale-[0.99]"
-                  : "cursor-not-allowed bg-black/[0.06] text-label-3 dark:bg-white/10"
-              }`}
+              className="btn-tint ml-auto min-h-[40px] shrink-0 px-4 text-[14px]"
             >
               Добавить счёт
             </button>
           </div>
           {newKind === "regular" && (
-            <label className="flex items-center gap-2 text-[13px] text-label-2">
+            <label className="flex items-center gap-2 text-[13px] text-dim">
               <input
                 type="checkbox"
                 checked={makePrimary}
                 onChange={(e) => setMakePrimary(e.target.checked)}
-                className="h-4 w-4 accent-brand"
+                className="h-4 w-4 accent-accent"
               />
               Сделать основным
             </label>
@@ -507,14 +499,14 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
             <div
               key={t.id}
               className={`flex items-center justify-between gap-3 px-4 py-3 text-[14px] ${
-                i > 0 ? "border-t border-[var(--separator)]" : ""
+                i > 0 ? "border-t border-line" : ""
               }`}
             >
               <div className="min-w-0">
                 <div className="truncate font-medium">
                   {accountName(t.fromAccountId)} → {accountName(t.toAccountId)}
                 </div>
-                <div className="truncate text-[13px] text-label-2">
+                <div className="truncate text-[13px] text-dim">
                   {formatDateShort(t.date)}
                   {t.note ? ` · ${t.note}` : ""}
                 </div>
@@ -525,7 +517,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                   type="button"
                   onClick={() => deleteTransfer(t.id)}
                   aria-label="Удалить перевод"
-                  className="text-label-3"
+                  className="text-dim"
                 >
                   ✕
                 </button>
@@ -534,10 +526,10 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
           ))}
         </Card>
       )}
-      <p className="mt-1.5 px-1 text-[13px] text-label-2">
-        Остаток — это сверка с банком на сегодня: операции, дописанные или
+      <p className="mt-1.5 px-1 text-[13px] text-dim">
+        Остаток это сверка с банком на сегодня. Операции, дописанные или
         исправленные задним числом, его уже не сдвигают. У кредитки вводится
-        текущий долг; траты с неё увеличивают долг, а оплата проходит переводом
+        текущий долг, траты с неё увеличивают долг, а оплата проходит переводом
         с обычного счёта.
       </p>
     </div>
@@ -552,7 +544,7 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
       <Card className="mb-2 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[15px]">Переносить остаток</div>
-          <div className="text-[13px] text-label-2">
+          <div className="text-[13px] text-dim">
             Неизрасходованное за прошлый месяц добавится к лимиту
           </div>
         </div>
@@ -560,7 +552,7 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
           type="checkbox"
           checked={!!state.budgetRollover}
           onChange={(e) => setBudgetRollover(e.target.checked)}
-          className="h-5 w-5 shrink-0 accent-brand"
+          className="h-5 w-5 shrink-0 accent-accent"
         />
       </Card>
       <Card className="!p-0">
@@ -568,31 +560,31 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
           <div
             key={cat}
             className={`flex items-center justify-between gap-3 px-4 py-2.5 ${
-              i > 0 ? "border-t border-[var(--separator)]" : ""
+              i > 0 ? "border-t border-line" : ""
             }`}
           >
-            <label className="text-[15px] text-label-2">{cat}</label>
+            <label className="text-[15px] text-dim">{cat}</label>
             <NumberInput
               value={state.budgets?.[cat] ?? 0}
               onCommit={(n) => setBudget(cat, n)}
-              className={`${fieldCls} w-24 text-right`}
+              className={`${fieldCls} w-24 px-3 py-2 text-right tabular-nums`}
             />
           </div>
         ))}
       </Card>
-      <p className="mt-1.5 px-1 text-[13px] text-label-2">
-        Месячный лимит расходов. 0 — без лимита. Прогресс виден на «Сводке».
+      <p className="mt-1.5 px-1 text-[13px] text-dim">
+        Месячный лимит расходов, 0 значит без лимита. Прогресс виден на «Сводке».
       </p>
     </div>
   );
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  ok: "text-emerald-600 dark:text-emerald-400",
-  error: "text-red-600 dark:text-red-400",
-  syncing: "text-slate-500 dark:text-slate-400",
-  idle: "text-slate-400 dark:text-slate-500",
-  offline: "text-amber-600 dark:text-amber-400",
+  ok: "text-accent-text",
+  error: "text-error",
+  syncing: "text-dim",
+  idle: "text-dim",
+  offline: "text-amber-text",
 };
 
 const THEME_OPTIONS: { id: Theme; label: string }[] = [
@@ -616,16 +608,14 @@ function ThemeCard() {
   return (
     <div>
       <SettingsTitle>Оформление</SettingsTitle>
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.06] p-1 dark:bg-white/10">
+      <div className="grid grid-cols-3 gap-2">
         {THEME_OPTIONS.map((o) => (
           <button
             key={o.id}
             type="button"
             onClick={() => choose(o.id)}
-            className={`rounded-lg py-2 text-[14px] font-medium ${
-              theme === o.id
-                ? "bg-[var(--card)] text-slate-900 shadow-sm dark:text-white"
-                : "text-label-2"
+            className={`min-h-[40px] text-[14px] font-medium ${
+              theme === o.id ? "chip-on" : "chip"
             }`}
           >
             {o.label}
@@ -638,7 +628,7 @@ function ThemeCard() {
 
 function SettingsTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+    <div className="label mb-2 px-1">
       {children}
     </div>
   );
@@ -652,13 +642,13 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
     <div>
       <SettingsTitle>Синхронизация</SettingsTitle>
       <Card>
-        <p className="mb-3 text-[13px] text-label-2">
-          Данные хранятся в Google-таблице — приложение работает одинаково на
-          телефоне и на компьютере.
+        <p className="mb-3 text-[13px] text-dim">
+          Данные хранятся в Google-таблице, поэтому приложение работает
+          одинаково на телефоне и на компьютере.
         </p>
         {!sync.url.trim() && (
-          <p className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-            Синхронизация не настроена: данные есть только на этом устройстве.
+          <p className="mb-3 rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
+            Синхронизация не настроена, данные есть только на этом устройстве.
             Вставьте ссылку хаба вместе с токеном (…/exec?token=…) и нажмите
             «Синхронизировать сейчас».
           </p>
@@ -670,7 +660,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
           placeholder="https://script.google.com/macros/s/.../exec?token=…"
           value={sync.url}
           onChange={(e) => setSyncConfig({ url: e.target.value })}
-          className={`${fieldCls} text-[13px]`}
+          className={`${fieldCls} min-h-[44px] w-full px-3.5 py-2.5 text-[13px]`}
         />
 
         <label className="mt-3 flex items-center justify-between text-[15px]">
@@ -679,7 +669,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
             type="checkbox"
             checked={sync.auto}
             onChange={(e) => setSyncConfig({ auto: e.target.checked })}
-            className="h-5 w-5 accent-brand"
+            className="h-5 w-5 accent-accent"
           />
         </label>
 
@@ -691,7 +681,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
             type="button"
             disabled={busy || !sync.url.trim()}
             onClick={() => void pullNow()}
-            className="w-full rounded-2xl bg-brand py-3 text-[15px] font-semibold text-white disabled:opacity-40"
+            className="btn-primary w-full text-[15px]"
           >
             Синхронизировать сейчас
           </button>
@@ -700,7 +690,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
         {syncState.message && (
           <div
             className={`mt-2.5 text-[13px] ${
-              STATUS_STYLE[syncState.status] ?? "text-label-2"
+              STATUS_STYLE[syncState.status] ?? "text-dim"
             }`}
           >
             {syncState.message}
@@ -790,15 +780,15 @@ function ReconciledNote({ account }: { account: Account }) {
   const r = activeReconciliation(account);
   if (!r) {
     return (
-      <div className="mt-1 text-right text-[12px] text-label-3">
-        не сверено — введите остаток из банка
+      <div className="mt-1 text-right text-[12px] text-dim">
+        не сверено, введите остаток из банка
       </div>
     );
   }
   const adj =
     (account.kind === "credit_card" ? -1 : 1) * (r.adjustment ?? 0);
   return (
-    <div className="mt-1 text-right text-[12px] text-label-3">
+    <div className="mt-1 text-right text-[12px] text-dim">
       сверено {formatDateShort(r.date)}
       {Math.round(adj) !== 0
         ? ` · поправка ${adj > 0 ? "+" : "−"}${formatMoney(Math.abs(adj))}`

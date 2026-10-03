@@ -7,8 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Личный финансовый трекер",
     start_url: "/",
     display: "standalone",
-    background_color: "#0B0716",
-    theme_color: "#0B0716",
+    // Копия роли bg тёмной темы ERG (app/erg-tokens.css): экран запуска под тему по умолчанию
+    background_color: "#0F1720",
+    theme_color: "#0F1720",
     orientation: "portrait",
     lang: "ru",
     icons: [

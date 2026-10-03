@@ -53,13 +53,12 @@ export function UpdatePrompt() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 md:bottom-6">
-      <div className="animate-fadein pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg ring-1 ring-white/10 dark:bg-slate-800">
+      <div className="toast animate-fadein pointer-events-auto flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm">
         <span className="flex-1">Доступна новая версия приложения</span>
         <button
           type="button"
           onClick={doUpdate}
-          className="font-semibold"
-          style={{ color: "#a78bfa" }}
+          className="toast-action font-semibold"
         >
           Обновить
         </button>
@@ -67,7 +66,7 @@ export function UpdatePrompt() {
           type="button"
           onClick={() => setDismissed(latest)}
           aria-label="Позже"
-          className="text-slate-400 active:text-white"
+          className="toast-close"
         >
           ✕
         </button>

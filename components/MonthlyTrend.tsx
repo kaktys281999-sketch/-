@@ -22,16 +22,16 @@ export function MonthlyTrend({
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="text-[13px] font-medium uppercase tracking-wide text-label-2">
+        <span className="label">
           Динамика по месяцам
         </span>
-        <div className="flex items-center gap-3 text-[12px] text-label-2">
+        <div className="flex items-center gap-3 text-[12px] text-dim">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="h-2 w-2 rounded-full bg-accent" />
             Доход
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-red-500" />
+            <span className="h-2 w-2 rounded-full bg-amber" />
             Расход
           </span>
         </div>
@@ -48,14 +48,14 @@ export function MonthlyTrend({
               className="group flex flex-1 flex-col items-center gap-1.5"
             >
               <div className="flex h-24 items-end gap-[3px]">
-                <Bar value={d.income} max={max} className="bg-emerald-500" />
-                <Bar value={d.expense} max={max} className="bg-red-500" />
+                <Bar value={d.income} max={max} className="bg-accent" />
+                <Bar value={d.expense} max={max} className="bg-amber" />
               </div>
               <span
                 className={`text-[11px] font-medium ${
                   active
-                    ? "text-brand"
-                    : "text-slate-400 dark:text-slate-500"
+                    ? "text-accent-text"
+                    : "text-dim"
                 }`}
               >
                 {monthShortLabel(d.key)}
@@ -83,7 +83,7 @@ function Bar({
   return (
     <div
       title={formatMoney(value)}
-      className={`w-2.5 rounded-t-md transition-all ${className}`}
+      className={`w-2.5 rounded-t-[3px] ${className}`}
       style={{ height: `${pct}%` }}
     />
   );

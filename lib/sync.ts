@@ -317,11 +317,11 @@ function isValidPayload(d: unknown): d is SyncPayload {
 export function hubErrorMessage(error: unknown): string {
   const e = String(error ?? "");
   if (e === "unauthorized") {
-    return "Хаб не принял токен: проверьте ссылку синхронизации (…/exec?token=…)";
+    return "Хаб не принял токен, проверьте ссылку синхронизации (…/exec?token=…)";
   }
   if (e === "conflict") return "Данные одновременно меняли на другом устройстве, повторим";
   if (/lock/i.test(e)) return "Хаб занят другим устройством, повторим позже";
-  return e ? `Хаб ответил ошибкой: ${e}` : "Хаб отклонил запрос";
+  return e ? `Хаб ответил ошибкой «${e}»` : "Хаб отклонил запрос";
 }
 
 // Хаб отказал в записи: с тех пор, как мы его прочитали, туда записало другое
@@ -386,7 +386,7 @@ export async function pull(url: string): Promise<PullResult> {
   try {
     data = await res.json();
   } catch {
-    throw new Error("Хаб вернул не данные, а страницу: проверьте ссылку синхронизации");
+    throw new Error("Хаб вернул не данные, а страницу. Проверьте ссылку синхронизации");
   }
   if (data && typeof data === "object" && (data as { ok?: unknown }).ok === false) {
     throw new Error(hubErrorMessage((data as { error?: unknown }).error));
@@ -422,7 +422,7 @@ export async function push(
   try {
     data = await res.json();
   } catch {
-    throw new Error("Хаб ответил не JSON: сохранение не подтверждено");
+    throw new Error("Хаб ответил не JSON, сохранение не подтверждено");
   }
   if (data && typeof data === "object" && (data as { error?: unknown }).error === "conflict") {
     throw new HubConflictError();

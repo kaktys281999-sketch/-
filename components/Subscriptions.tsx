@@ -67,7 +67,7 @@ export function Subscriptions() {
     : null;
 
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   if (adding) {
     return <SubForm preset={adding} onClose={() => setAdding(null)} />;
@@ -97,12 +97,12 @@ export function Subscriptions() {
   );
 
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
 
   return (
     <div className="space-y-4">
       {/* Переключатель: подписки / регулярные (авто) */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/[0.06] p-1 dark:bg-white/10">
+      <div className="grid grid-cols-2 gap-2">
         {(
           [
             ["subscriptions", "Подписки"],
@@ -113,10 +113,8 @@ export function Subscriptions() {
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`rounded-lg py-2 text-[14px] font-medium ${
-              mode === m
-                ? "bg-[var(--card)] text-slate-900 shadow-sm dark:text-white"
-                : "text-label-2"
+            className={`min-h-[40px] text-[14px] font-medium ${
+              mode === m ? "chip-on" : "chip"
             }`}
           >
             {label}
@@ -164,20 +162,20 @@ function SubsContent({
   return (
     <div className="space-y-4">
       {/* Статистика */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card>
-          <div className="text-[13px] text-label-2">В месяц</div>
-          <div className="mt-0.5 text-[20px] font-bold">{formatMoney(monthly)}</div>
+      <div className="grid grid-cols-3 gap-2">
+        <Card className="!px-3">
+          <div className="text-[13px] text-dim">В месяц</div>
+          <div className="num mt-1 text-[17px] leading-tight">{formatMoney(monthly)}</div>
         </Card>
-        <Card>
-          <div className="text-[13px] text-label-2">В год</div>
-          <div className="mt-0.5 text-[20px] font-bold">
+        <Card className="!px-3">
+          <div className="text-[13px] text-dim">В год</div>
+          <div className="num mt-1 text-[17px] leading-tight">
             {formatMoney(monthly * 12)}
           </div>
         </Card>
-        <Card>
-          <div className="text-[13px] text-label-2">Оплачено</div>
-          <div className="mt-0.5 text-[20px] font-bold text-emerald-600 dark:text-emerald-400">
+        <Card className="!px-3">
+          <div className="text-[13px] text-dim">Оплачено</div>
+          <div className="num mt-1 text-[17px] leading-tight text-accent-text">
             {formatMoney(spent)}
           </div>
         </Card>
@@ -186,7 +184,7 @@ function SubsContent({
       <button
         type="button"
         onClick={() => onAdd({})}
-        className="w-full rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+        className="btn-primary w-full min-h-[52px] text-[16px]"
       >
         Добавить подписку
       </button>
@@ -200,14 +198,14 @@ function SubsContent({
               <div
                 key={`${s.category}|${s.note}`}
                 className={`flex items-center gap-3 px-4 py-3 ${
-                  i > 0 ? "border-t border-[var(--separator)]" : ""
+                  i > 0 ? "border-t border-line" : ""
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-medium">
                     {s.note || s.category}
                   </div>
-                  <div className="truncate text-[13px] text-label-2">
+                  <div className="truncate text-[13px] text-dim">
                     {formatMoney(s.amount)} · ~{s.dayOfMonth} числа · в {s.months}{" "}
                     мес.
                   </div>
@@ -215,14 +213,14 @@ function SubsContent({
                 <button
                   type="button"
                   onClick={() => onAdd(s)}
-                  className="shrink-0 rounded-full bg-brand/10 px-3.5 py-1.5 text-[14px] font-semibold text-brand"
+                  className="btn-tint shrink-0 min-h-[36px] px-3.5 text-[14px]"
                 >
                   Добавить
                 </button>
               </div>
             ))}
           </Card>
-          <p className="mt-1.5 px-1 text-[13px] text-label-2">
+          <p className="mt-1.5 px-1 text-[13px] text-dim">
             Найдено по повторяющимся одинаковым тратам в разных месяцах.
           </p>
         </div>
@@ -230,7 +228,7 @@ function SubsContent({
 
       {items.length === 0 && suggestions.length === 0 && (
         <Card>
-          <p className="py-8 text-center text-[15px] text-label-3">
+          <p className="py-8 text-center text-[15px] text-dim">
             Подписок пока нет
           </p>
         </Card>
@@ -245,7 +243,7 @@ function SubsContent({
               <div
                 key={s.rule.id}
                 className={`flex items-center gap-3 px-4 py-3 ${
-                  i > 0 ? "border-t border-[var(--separator)]" : ""
+                  i > 0 ? "border-t border-line" : ""
                 } ${s.active ? "" : "opacity-50"}`}
               >
                 <button
@@ -256,25 +254,23 @@ function SubsContent({
                   <div className="truncate text-[15px] font-medium">
                     {s.rule.title || s.rule.category}
                   </div>
-                  <div className="truncate text-[13px] text-label-2">
+                  <div className="truncate text-[13px] text-dim">
                     {formatMoney(s.rule.amount)} · {s.rule.dayOfMonth} числа ·{" "}
                     {accountName(s.rule.accountId)}
                   </div>
                 </button>
                 {!s.active ? (
-                  <span className="shrink-0 text-[13px] text-label-3">выключена</span>
+                  <span className="shrink-0 text-[13px] text-dim">выключена</span>
                 ) : s.paid ? (
-                  <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1.5 text-[13px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    оплачено
+                  <span className="badge badge-blue shrink-0">
+                    оплачено ✓
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onPay(s.rule.id)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-[14px] font-semibold ${
-                      s.due
-                        ? "bg-brand text-white"
-                        : "bg-black/[0.06] text-brand dark:bg-white/10"
+                    className={`min-h-[36px] shrink-0 px-3.5 text-[14px] ${
+                      s.due ? "btn-tint" : "btn-ghost"
                     }`}
                   >
                     Оплатить…
@@ -291,7 +287,7 @@ function SubsContent({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+    <div className="mb-1.5 px-1 label">
       {children}
     </div>
   );
@@ -325,9 +321,9 @@ function SubForm({
   const [paidOverride, setPaidOverride] = useState<boolean | null>(null);
 
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-3 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
   const labelCls =
-    "block text-[13px] font-medium uppercase tracking-wide text-label-2 mb-2";
+    "block label mb-2";
   const num = (s: string) => Math.abs(Number(s.replace(/\s/g, "").replace(",", ".")));
 
   // Подписка, заведённая после своего числа, сразу считалась просроченной за
@@ -371,10 +367,10 @@ function SubForm({
   }
 
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
+    `px-3 py-1.5 text-[13px] font-medium transition ${
       active
-        ? "bg-brand text-white"
-        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+        ? "chip-on"
+        : "chip"
     }`;
 
   return (
@@ -467,13 +463,13 @@ function SubForm({
                 type="checkbox"
                 checked={paidThisMonth}
                 onChange={(e) => setPaidOverride(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
               />
               <span>
-                За {monthLabel(thisMonth).toLowerCase()} уже оплачено — начать
+                За {monthLabel(thisMonth).toLowerCase()} уже оплачено, начать
                 со следующего месяца
                 {similarThisMonth && (
-                  <span className="block text-[13px] text-label-2">
+                  <span className="block text-[13px] text-dim">
                     В этом месяце уже есть похожая трата
                   </span>
                 )}
@@ -482,7 +478,7 @@ function SubForm({
           )}
 
           {error && (
-            <p className="text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="text-error text-[13px] font-medium">
               {error}
             </p>
           )}
@@ -491,14 +487,14 @@ function SubForm({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-2xl bg-black/[0.06] py-3.5 text-[17px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+              className="btn-quiet flex-1 min-h-[52px] text-[16px]"
             >
               Отмена
             </button>
             <button
               type="button"
               onClick={submit}
-              className="flex-[2] rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+              className="btn-primary flex-[2] min-h-[52px] text-[16px]"
             >
               Сохранить
             </button>
@@ -532,9 +528,9 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
   const [editing, setEditing] = useState(false);
 
   const accountName = (id: string) =>
-    state.accounts.find((a) => a.id === id)?.name ?? "—";
+    state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
   const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "field w-full min-h-[44px] px-3.5 py-2.5";
 
   function pay() {
     const sum = Math.abs(Number(payAmount.replace(/\s/g, "").replace(",", ".")));
@@ -561,14 +557,14 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
         <button
           type="button"
           onClick={onClose}
-          className="text-[15px] font-medium text-brand"
+          className="text-[15px] font-medium text-accent-text"
         >
           ‹ Назад
         </button>
         <button
           type="button"
           onClick={() => setEditing((e) => !e)}
-          className="text-[15px] font-medium text-brand"
+          className="text-[15px] font-medium text-accent-text"
         >
           {editing ? "Готово" : "Изменить"}
         </button>
@@ -579,7 +575,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {formatMoney(rule.amount)}
         </div>
-        <div className="mt-2 text-[13px] text-label-2">
+        <div className="mt-2 text-[13px] text-dim">
           каждое {rule.dayOfMonth} число · {accountName(rule.accountId)} ·{" "}
           {formatMoney(rule.amount * 12)} в год
         </div>
@@ -589,17 +585,17 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
       {!editing && (
         <Card>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-medium uppercase tracking-wide text-label-2">
+            <span className="label">
               {monthLabel(month)} · оплата
             </span>
             {paid && (
-              <span className="text-[13px] font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="text-[13px] font-medium text-accent-text">
                 оплачено
               </span>
             )}
           </div>
 
-          <label className="mb-1 block text-[13px] text-label-2">
+          <label className="mb-1 block text-[13px] text-dim">
             Сумма в этом месяце
           </label>
           <input
@@ -616,7 +612,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
             className={fieldCls}
           />
           {rule.amount > 0 && (
-            <div className="mt-1 text-[12px] text-label-3">
+            <div className="mt-1 text-[12px] text-dim">
               Типовая: {formatMoney(rule.amount)} · меняется только этот месяц
             </div>
           )}
@@ -627,10 +623,10 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                 key={a.id}
                 type="button"
                 onClick={() => setPayAccount(a.id)}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                className={`px-3 py-1.5 text-[13px] font-medium ${
                   payAccount === a.id
-                    ? "bg-brand text-white"
-                    : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                    ? "chip-on"
+                    : "chip"
                 }`}
               >
                 {a.name}
@@ -639,7 +635,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
           </div>
 
           {payError && (
-            <p className="mt-2 text-[13px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-2 text-error text-[13px] font-medium">
               Введите сумму больше нуля
             </p>
           )}
@@ -648,7 +644,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
             <button
               type="button"
               onClick={pay}
-              className="flex-[2] rounded-xl bg-brand py-3 text-[15px] font-semibold text-white"
+              className="btn-primary flex-[2] text-[15px]"
             >
               {paid ? "Сохранить сумму" : "Оплатить"}
             </button>
@@ -656,7 +652,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               <button
                 type="button"
                 onClick={() => unpaySubscription(rule.id, month)}
-                className="flex-1 rounded-xl bg-black/[0.06] py-3 text-[15px] font-semibold text-red-600 dark:bg-white/10 dark:text-red-400"
+                className="btn-quiet text-error flex-1 text-[15px]"
               >
                 Отменить
               </button>
@@ -670,7 +666,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
         <Card>
           <div className="space-y-3">
             <div>
-              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+              <label className="mb-1 block text-sm text-ink-2">
                 Название
               </label>
               <input
@@ -682,7 +678,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
             </div>
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Сумма, ₽
                 </label>
                 <NumberInput
@@ -692,7 +688,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                 />
               </div>
               <div className="flex-1">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-sm text-ink-2">
                   Число месяца
                 </label>
                 <NumberInput
@@ -708,7 +704,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-300">
+              <label className="mb-1 block text-sm text-ink-2">
                 Счёт
               </label>
               <div className="flex flex-wrap gap-2">
@@ -717,10 +713,10 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                     key={a.id}
                     type="button"
                     onClick={() => updateRecurring(rule.id, { accountId: a.id })}
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                    className={`px-3 py-1.5 text-[13px] font-medium ${
                       rule.accountId === a.id
-                        ? "bg-brand text-white"
-                        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                        ? "chip-on"
+                        : "chip"
                     }`}
                   >
                     {a.name}
@@ -736,7 +732,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                 onChange={(e) =>
                   updateRecurring(rule.id, { active: e.target.checked })
                 }
-                className="h-5 w-5 accent-brand"
+                className="h-5 w-5 accent-accent"
               />
             </label>
           </div>
@@ -746,7 +742,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
       {/* История оплат */}
       {history.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+          <div className="mb-1.5 px-1 label">
             История оплат
           </div>
           <Card className="!p-0">
@@ -754,10 +750,10 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               <div
                 key={o.id}
                 className={`flex items-center justify-between px-4 py-3 text-[15px] ${
-                  i > 0 ? "border-t border-[var(--separator)]" : ""
+                  i > 0 ? "border-t border-line" : ""
                 }`}
               >
-                <span className="text-label-2">
+                <span className="text-dim">
                   {formatDateShort(o.date)} · {accountName(o.accountId)}
                 </span>
                 <span className="font-medium">−{formatMoney(o.amount)}</span>
@@ -777,7 +773,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               onClose();
             }
           }}
-          className="w-full py-3.5 text-center text-[17px] font-medium text-red-600 dark:text-red-400"
+          className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
         >
           Удалить подписку
         </button>

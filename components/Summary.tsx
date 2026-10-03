@@ -267,55 +267,37 @@ export function Summary({
           «не тот адрес»: другое устройство или установленная иконка показывали
           свои, чужие цифры. */}
       {!sync.url.trim() && (
-        <div className="rounded-2xl bg-amber-50 p-4 text-[14px] leading-relaxed text-amber-800 dark:bg-amber-950/30 dark:text-amber-200 md:col-span-2">
-          Синхронизация не настроена — здесь только данные этого устройства.
+        <div className="rounded-block bg-amber-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+          Синхронизация не настроена, здесь только данные этого устройства.
           Вставьте ссылку хаба с токеном в «Настройки → Синхронизация».
         </div>
       )}
       {sync.url.trim() && syncState.status === "error" && (syncState.failures ?? 1) >= 2 && (
-        <div className="rounded-2xl bg-amber-50 p-4 text-[14px] leading-relaxed text-amber-800 dark:bg-amber-950/30 dark:text-amber-200 md:col-span-2">
-          Не удалось синхронизироваться: {syncState.message}. Изменения сохранены
+        <div className="rounded-block bg-amber-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+          Не удалось синхронизироваться. {syncState.message}. Изменения сохранены
           на этом устройстве и уйдут в таблицу при следующей удачной попытке.
         </div>
       )}
       {!hasData && (
-        <div className="rounded-2xl bg-brand p-4 text-[14px] leading-relaxed text-white md:col-span-2">
+        <div className="rounded-block bg-accent p-4 text-[14px] leading-relaxed text-on-accent md:col-span-2">
           Привет! Здесь будет ваша сводка. Добавьте первую операцию во вкладке
-          «Добавить» — появятся балансы, статистика и графики.
+          «Добавить», и появятся балансы, статистика и графики.
         </div>
       )}
-      {/* Реальная позиция — крупно */}
-      <div
-        className={`overflow-hidden rounded-2xl p-5 md:col-span-2 ${
-          position < 0
-            ? "bg-red-50 dark:bg-red-950/40"
-            : "bg-gradient-to-br from-brand to-[#5417C2] text-white"
-        }`}
-      >
-        <div
-          className={`text-[13px] font-medium ${
-            position < 0 ? "text-red-700 dark:text-red-300" : "text-white/70"
-          }`}
-        >
-          Реальная позиция
+      {/* Реальная позиция. Фирменный блок ERG в режиме чертежа, белое по синему.
+          Минус не красим: при кредите он обычное состояние, а не авария. */}
+      <div className="overflow-hidden rounded-block bg-accent p-5 text-on-accent md:col-span-2">
+        <div className="label on-blue-2">Реальная позиция</div>
+        <div className="num mt-2 text-[40px] leading-none">
+          <Money value={position} colorNegative={false} />
         </div>
-        <div className="mt-1 text-[40px] font-bold leading-none tracking-tight">
-          <Money
-            value={position}
-            colorNegative={position < 0}
-            className={position < 0 ? "text-red-600 dark:text-red-400" : "text-white"}
-          />
-        </div>
-        <div
-          className={`mt-2 text-[13px] ${
-            position < 0 ? "text-red-500 dark:text-red-400" : "text-white/55"
-          }`}
-        >
+        <div className="on-blue-2 mt-2 text-[13px]">
           С учётом кредита и долгов
         </div>
       </div>
 
-      {/* Напоминания с действием: подписки, кредиты, долги, кредитки */}
+      {/* Напоминания с действием: подписки, кредиты, долги, кредитки.
+          Одна карточка списком: срок янтарём, сегодня и просрочка плашкой. */}
       {reminders.length > 0 && (
         <div className="space-y-2 md:col-span-2">
           {activeReminder && (
@@ -329,73 +311,65 @@ export function Summary({
               onSubmit={submitReminderPayment}
             />
           )}
-          {reminders.map((r) => {
-            const urgent = r.days <= 0;
-            return (
-              <div
-                key={r.key}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${
-                  urgent
-                    ? "bg-red-50 dark:bg-red-950/40"
-                    : "bg-amber-50 dark:bg-amber-950/30"
-                }`}
-              >
-                <span
-                  className={`text-[20px] ${
-                    urgent ? "text-red-500" : "text-amber-500 dark:text-amber-400"
-                  }`}
+          <div className="label px-1 pt-1">Скоро платить</div>
+          <Card className="!p-0">
+            {reminders.map((r, i) => {
+              const urgent = r.days <= 0;
+              return (
+                <div
+                  key={r.key}
+                  className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-line" : ""}`}
                 >
-                  {urgent ? "⚠️" : "🔔"}
-                </span>
-                <button
-                  type="button"
-                  onClick={r.onOpen}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <div className="truncate text-[15px] font-semibold">
-                    {r.title}
-                  </div>
-                  <div
-                    className={`text-[13px] ${
-                      urgent
-                        ? "text-red-600 dark:text-red-300"
-                        : "text-amber-700 dark:text-amber-300"
-                    }`}
+                  <span
+                    aria-hidden
+                    className={`h-2 w-2 shrink-0 rounded-full ${urgent ? "bg-amber" : "bg-amber-pastel"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={r.onOpen}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    {relativeDayLabel(r.iso)} ·{" "}
-                    {r.amountLabel ?? formatMoney(r.amount)}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveReminder(r)}
-                  className="shrink-0 rounded-full bg-brand px-3.5 py-1.5 text-[14px] font-semibold text-white active:scale-95"
-                >
-                  {r.actionLabel}
-                </button>
-              </div>
-            );
-          })}
+                    <div className="truncate text-[15px] font-semibold">
+                      {r.title}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-dim">
+                      <span className={urgent ? "badge badge-amber-strong" : "font-medium text-amber-text"}>
+                        {relativeDayLabel(r.iso)}
+                      </span>
+                      <span className="tnum">· {r.amountLabel ?? formatMoney(r.amount)}</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveReminder(r)}
+                    className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]"
+                  >
+                    {r.actionLabel}
+                  </button>
+                </div>
+              );
+            })}
+          </Card>
         </div>
       )}
 
       {/* На руках + счета */}
       <Card className="!p-0">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
           <span>
-            <span className="block text-[15px] font-medium">На руках</span>
-            <span className="block text-[12px] text-label-3">
-              свои деньги: счета и переплата по кредиткам
+            <span className="block font-display text-[17px] font-bold tracking-[-0.01em]">На руках</span>
+            <span className="block text-[12px] text-dim">
+              свои деньги на счетах и переплата по кредиткам
             </span>
           </span>
-          <span className="text-[17px] font-semibold">{formatMoney(onHand)}</span>
+          <span className="num shrink-0 text-[22px]">{formatMoney(onHand)}</span>
         </div>
         {regularAccounts.map((a) => (
           <div
             key={a.id}
-            className="flex items-center justify-between gap-3 border-t border-[var(--separator)] px-4 py-3 text-[15px]"
+            className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[15px]"
           >
-            <span className="flex min-w-0 items-center gap-2.5 text-label-2">
+            <span className="flex min-w-0 items-center gap-2.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: accountColor(a.id) }}
@@ -403,14 +377,14 @@ export function Summary({
               <span className="block min-w-0 truncate">{a.name}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <Money value={currentBalance(state, a.id)} className="shrink-0" />
+              <Money value={currentBalance(state, a.id)} className="tnum shrink-0 font-medium" />
               {onTransferFrom && state.accounts.length > 1 && (
                 <button
                   type="button"
                   onClick={() => onTransferFrom(a.id)}
                   aria-label={`Перевести с «${a.name}»`}
                   title="Перевести"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.05] text-[15px] text-brand active:scale-95 dark:bg-white/10"
+                  className="btn-tint !min-h-0 h-9 w-9 text-[15px]"
                 >
                   ⇄
                 </button>
@@ -419,12 +393,10 @@ export function Summary({
           </div>
         ))}
         {creditCardAccounts.length > 0 && (
-          <div className="border-t border-[var(--separator)] px-4 pb-1 pt-3">
-            <div className="text-[12px] font-semibold uppercase tracking-wide text-label-3">
-              Кредитки
-            </div>
-            <div className="mt-0.5 text-[12px] normal-case tracking-normal text-label-3">
-              траты меняют долг; в «На руках» входит только переплата
+          <div className="border-t border-line px-4 pb-1 pt-3">
+            <div className="label">Кредитки</div>
+            <div className="mt-0.5 text-[12px] text-dim">
+              траты меняют долг, в «На руках» входит только переплата
             </div>
           </div>
         )}
@@ -436,7 +408,7 @@ export function Summary({
           const cycleNote = !cycle
             ? ""
             : cycle.paid
-              ? `платёж к ${formatDateShort(cycle.due)} внесён: ${formatMoney(cycle.paidAmount)} ✓`
+              ? `платёж к ${formatDateShort(cycle.due)} внесён, ${formatMoney(cycle.paidAmount)} ✓`
               : creditCardCycleNeedsPayment(state, cycle, a.id, today)
                 ? cycle.due < today
                   ? `просрочен платёж к ${formatDateShort(cycle.due)}`
@@ -448,14 +420,14 @@ export function Summary({
               key={a.id}
               className="flex items-center justify-between gap-3 px-4 py-3 text-[15px]"
             >
-              <span className="flex min-w-0 items-center gap-2.5 text-label-2">
+              <span className="flex min-w-0 items-center gap-2.5">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: accountColor(a.id) }}
                 />
                 <span className="min-w-0">
                   <span className="block truncate">{a.name}</span>
-                  <span className="block truncate text-[12px] text-label-3">
+                  <span className="block truncate text-[12px] text-dim">
                     {overpay > 0
                       ? `переплата ${formatMoney(overpay)}`
                       : `долг ${formatMoney(debt)}`}
@@ -463,10 +435,8 @@ export function Summary({
                   </span>
                   {cycleNote && (
                     <span
-                      className={`block truncate text-[12px] ${
-                        cycle?.paid
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-amber-600 dark:text-amber-400"
+                      className={`block truncate text-[12px] font-medium ${
+                        cycle?.paid ? "text-accent-text" : "text-amber-text"
                       }`}
                     >
                       {cycleNote}
@@ -475,34 +445,36 @@ export function Summary({
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="block text-[11px] uppercase text-label-3">
+                <span className="label block">
                   {limit > 0 ? "Остаток" : "Баланс"}
                 </span>
                 <Money
                   value={limit > 0 ? available : currentBalance(state, a.id)}
-                  className="block"
+                  className="tnum block font-medium"
                 />
               </span>
             </div>
           );
         })}
         {reconcileDue.length > 0 && (
-          <div className="flex items-center justify-between gap-3 border-t border-[var(--separator)] bg-amber-50 px-4 py-3 dark:bg-amber-950/30">
-            <span className="min-w-0 text-[13px] leading-snug text-amber-800 dark:text-amber-200">
-              Пора сверить с банком:{" "}
-              {reconcileDue
-                .map((d) =>
-                  d.days === null
-                    ? `${d.account.name} — ещё не сверен`
-                    : `${d.account.name} — ${d.days} дн.`
-                )
-                .join(", ")}
+          <div className="flex items-center justify-between gap-3 rounded-b-block border-t border-line bg-amber-soft px-4 py-3">
+            <span className="min-w-0 text-[13px] leading-snug text-ink">
+              <span className="block font-semibold">Пора сверить с банком</span>
+              <span className="block text-ink-2">
+                {reconcileDue
+                  .map((d) =>
+                    d.days === null
+                      ? `${d.account.name} ещё не сверен`
+                      : `${d.account.name} ${d.days} дн.`
+                  )
+                  .join(" · ")}
+              </span>
             </span>
             {onOpenSettings && (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="shrink-0 rounded-full bg-amber-500 px-3 py-1.5 text-[13px] font-semibold text-white active:scale-95"
+                className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]"
               >
                 Сверить
               </button>
@@ -519,20 +491,20 @@ export function Summary({
             <button
               type="button"
               onClick={onOpenDebts}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-black/[0.03] dark:active:bg-white/5"
+              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-bg"
             >
-              <span className="text-label-2">Мне должны</span>
-              <span className="font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="text-ink-2">Мне должны</span>
+              <span className={`tnum font-medium ${debts.owedToMe > 0 ? "text-accent-text" : ""}`}>
                 {formatMoney(debts.owedToMe)}
               </span>
             </button>
             <button
               type="button"
               onClick={onOpenDebts}
-              className="flex w-full items-center justify-between border-t border-[var(--separator)] px-4 py-3 text-left text-[15px] active:bg-black/[0.03] dark:active:bg-white/5"
+              className="flex w-full items-center justify-between border-t border-line px-4 py-3 text-left text-[15px] active:bg-bg"
             >
-              <span className="text-label-2">Я должен</span>
-              <span className="font-medium text-red-600 dark:text-red-400">
+              <span className="text-ink-2">Я должен</span>
+              <span className="tnum font-medium">
                 {formatMoney(debts.iOwe)}
               </span>
             </button>
@@ -547,22 +519,20 @@ export function Summary({
           {/* Разница + норма сбережений */}
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="text-[13px] text-label-2">Разница за месяц</div>
-              <div className="mt-0.5 text-[30px] font-bold leading-none tracking-tight">
+              <div className="text-[13px] text-dim">Разница за месяц</div>
+              <div className="num mt-1 text-[30px] leading-none">
                 <Money value={summary.diff} colorPositive showPlus />
               </div>
             </div>
             {summary.income > 0 && (
               <div className="text-right">
-                <div className="text-[13px] text-label-2">Норма сбережений</div>
+                <div className="text-[13px] text-dim">Норма сбережений</div>
                 <div
-                  className={`mt-0.5 text-[22px] font-bold leading-none ${
-                    savingsRate >= 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-red-600 dark:text-red-400"
+                  className={`num mt-1 text-[22px] leading-none ${
+                    savingsRate >= 0 ? "text-accent-text" : "text-amber-text"
                   }`}
                 >
-                  {savingsRate}%
+                  {savingsRate < 0 ? `\u2212${-savingsRate}` : savingsRate}%
                 </div>
               </div>
             )}
@@ -570,34 +540,34 @@ export function Summary({
 
           {/* Пропорция доход / расход */}
           {incomeExpenseTotal > 0 && (
-            <div className="mt-3.5 flex h-2 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10">
+            <div className="mt-3.5 flex h-2 overflow-hidden rounded-full bg-bg">
               <div
-                className="h-full bg-emerald-500"
+                className="h-full bg-accent"
                 style={{ width: `${(summary.income / incomeExpenseTotal) * 100}%` }}
               />
               <div
-                className="h-full bg-red-500"
+                className="h-full bg-amber"
                 style={{ width: `${(summary.expense / incomeExpenseTotal) * 100}%` }}
               />
             </div>
           )}
           <div className="mt-2 flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5">
-              <span className="text-emerald-600 dark:text-emerald-400">
+              <span className="tnum font-medium text-accent-text">
                 ↑ {formatMoney(summary.income)}
               </span>
               <DeltaBadge pct={incomeDeltaPct} goodUp />
             </span>
             <span className="flex items-center gap-1.5">
               <DeltaBadge pct={expenseDeltaPct} goodUp={false} />
-              <span className="text-red-600 dark:text-red-400">
+              <span className="tnum font-medium text-amber-text">
                 ↓ {formatMoney(summary.expense)}
               </span>
             </span>
           </div>
 
           {/* Метрики */}
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--separator)] pt-3.5 text-center">
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3.5 text-center">
             <Metric
               label="Средний/день"
               value={formatMoney(pace.avgDaily)}
@@ -638,11 +608,11 @@ export function Summary({
               <div
                 key={a.id}
                 className={`px-4 py-3 ${
-                  i > 0 ? "border-t border-[var(--separator)]" : ""
+                  i > 0 ? "border-t border-line" : ""
                 }`}
               >
                 <div className="flex items-center justify-between gap-3 text-[15px]">
-                  <span className="flex items-center gap-2.5 text-label-2">
+                  <span className="flex items-center gap-2.5">
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: accountColor(a.id) }}
@@ -651,12 +621,12 @@ export function Summary({
                   </span>
                   <span className="flex shrink-0 items-center gap-3 tabular-nums">
                     {f.income > 0 && (
-                      <span className="text-emerald-600 dark:text-emerald-400">
+                      <span className="text-accent-text">
                         +{formatMoney(f.income)}
                       </span>
                     )}
                     {f.expense > 0 && (
-                      <span className="text-red-600 dark:text-red-400">
+                      <span className="text-amber-text">
                         −{formatMoney(f.expense)}
                       </span>
                     )}
@@ -666,7 +636,7 @@ export function Summary({
                   <Sparkline
                     values={accountTrend(state, a.id, month, 6).map((p) => p.net)}
                   />
-                  <div className="mt-1 text-[11px] text-label-3">
+                  <div className="mt-1 text-[11px] text-dim">
                     чистый оборот за 6 мес.
                   </div>
                 </div>
@@ -700,17 +670,17 @@ export function Summary({
                 key={n.label}
                 type="button"
                 onClick={() => onOpenSearch?.(n.label)}
-                className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] active:bg-black/[0.03] dark:active:bg-white/5 ${
-                  i > 0 ? "border-t border-[var(--separator)]" : ""
+                className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] active:bg-bg ${
+                  i > 0 ? "border-t border-line" : ""
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[12px] font-bold text-brand">
-                    {i + 1}
+                  <span className="w-6 shrink-0 font-mono text-[12px] text-accent-text">
+                    {String(i + 1).padStart(2, "0")}
                   </span>
                   <span className="truncate">
                     {n.label}
-                    <span className="text-[13px] text-label-3"> · {n.count}×</span>
+                    <span className="text-[13px] text-dim"> · {n.count}×</span>
                   </span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">
@@ -719,8 +689,8 @@ export function Summary({
               </button>
             ))}
           </Card>
-          <p className="mt-1.5 px-1 text-[13px] text-label-2">
-            По заметкам к операциям. Нажми, чтобы увидеть все траты места.
+          <p className="mt-1.5 px-1 text-[13px] text-dim">
+            По заметкам к операциям. Нажмите, чтобы увидеть все траты места.
           </p>
         </div>
       )}
@@ -733,24 +703,24 @@ export function Summary({
             <button
               type="button"
               onClick={onOpenCredits}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-black/[0.03] dark:active:bg-white/5"
+              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-bg"
             >
-              <span className="text-label-2">Ближайший платёж</span>
-              <span className="font-medium">
+              <span className="text-ink-2">Ближайший платёж</span>
+              <span className="tnum font-medium">
                 {credit.nextPaymentDate
                   ? `${formatDateLong(credit.nextPaymentDate)} · ${formatMoney(
                       credit.nextPaymentAmount
                     )}`
-                  : "—"}
+                  : "нет"}
               </span>
             </button>
             <button
               type="button"
               onClick={onOpenCredits}
-              className="flex w-full items-center justify-between border-t border-[var(--separator)] px-4 py-3 text-left text-[15px] active:bg-black/[0.03] dark:active:bg-white/5"
+              className="flex w-full items-center justify-between border-t border-line px-4 py-3 text-left text-[15px] active:bg-bg"
             >
-              <span className="text-label-2">Осталось выплатить</span>
-              <span className="font-medium">{formatMoney(credit.remaining)}</span>
+              <span className="text-ink-2">Осталось выплатить</span>
+              <span className="tnum font-medium">{formatMoney(credit.remaining)}</span>
             </button>
           </Card>
         </div>
@@ -795,28 +765,19 @@ function paymentKindLabel(kind: PaymentCalendarItem["kind"]): string {
   return "Регулярно";
 }
 
+// Виды платежей в палитре ERG: подписка синим, кредитка янтарём, кредит и
+// долг нейтральными (их различает подпись). Два тона и нейтральный, без радуги.
 function paymentKindClass(kind: PaymentCalendarItem["kind"]): string {
-  if (kind === "subscription") {
-    return "bg-sky-50 text-sky-700 dark:bg-sky-950/35 dark:text-sky-300";
-  }
-  if (kind === "credit") {
-    return "bg-violet-50 text-violet-700 dark:bg-violet-950/35 dark:text-violet-300";
-  }
-  if (kind === "debt") {
-    return "bg-red-50 text-red-700 dark:bg-red-950/35 dark:text-red-300";
-  }
-  if (kind === "credit_card") {
-    return "bg-amber-50 text-amber-700 dark:bg-amber-950/35 dark:text-amber-300";
-  }
-  return "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300";
+  if (kind === "subscription") return "badge badge-blue";
+  if (kind === "credit_card") return "badge badge-amber";
+  return "badge badge-neutral";
 }
 
 function paymentKindDotClass(kind: PaymentCalendarItem["kind"]): string {
-  if (kind === "subscription") return "bg-sky-500";
-  if (kind === "credit") return "bg-violet-500";
-  if (kind === "debt") return "bg-red-500";
-  if (kind === "credit_card") return "bg-amber-500";
-  return "bg-slate-500";
+  if (kind === "subscription") return "bg-accent";
+  if (kind === "credit_card") return "bg-amber";
+  if (kind === "credit") return "bg-ink-2";
+  return "bg-dim";
 }
 
 function paymentAmountText(item: PaymentCalendarItem): string {
@@ -836,7 +797,7 @@ function paymentTooltipTitle(items: PaymentCalendarItem[], today: string): strin
   return items
     .map(
       (item) =>
-        `${paymentKindLabel(item.kind)}: ${item.title}, ${paymentAmountText(
+        `${paymentKindLabel(item.kind)} «${item.title}», ${paymentAmountText(
           item
         )}, ${paymentStateText(item, today)}`
     )
@@ -888,12 +849,12 @@ function PaymentCalendarSection({
     <div className="md:col-span-2">
       <SectionTitle>Календарь оплат</SectionTitle>
       <Card className="!p-0 overflow-visible">
-        <div className="flex items-start justify-between gap-3 rounded-t-2xl bg-gradient-to-br from-brand/10 to-transparent px-4 py-3 dark:from-brand/20">
+        <div className="flex items-start justify-between gap-3 px-4 py-3.5">
           <div>
-            <div className="text-[13px] text-label-2">
+            <div className="text-[13px] text-dim">
               {monthLabel(month)} · фиксировано к оплате
             </div>
-            <div className="mt-0.5 text-[22px] font-bold leading-none">
+            <div className="num mt-1 text-[24px] leading-none">
               {totalFixed > 0
                 ? formatMoney(totalFixed)
                 : manualCount > 0
@@ -901,26 +862,26 @@ function PaymentCalendarSection({
                   : "0 ₽"}
             </div>
             {carriedSum > 0 && (
-              <div className="mt-1 text-[12px] font-medium text-red-600 dark:text-red-400">
+              <div className="mt-1.5 text-[12px] font-medium text-amber-text">
                 в т.ч. просрочено с прошлых месяцев {formatMoney(carriedSum)}
               </div>
             )}
           </div>
-          <div className="max-w-[48%] text-right text-[12px] leading-snug text-label-2">
+          <div className="max-w-[48%] text-right text-[12px] leading-snug text-dim">
             {unpaidCount > 0
               ? `${unpaidCount} к оплате`
               : "Все оплаты закрыты"}
             {manualCount > 0 && (
-              <div className="mt-0.5 text-amber-700 dark:text-amber-300">
+              <div className="mt-0.5 font-medium text-amber-text">
                 {manualCount} с ручной суммой
               </div>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 px-3 pb-1 pt-3 text-center text-[11px] font-semibold uppercase text-label-3">
+        <div className="grid grid-cols-7 gap-1 border-t border-line px-3 pb-1 pt-2 text-center">
           {WEEKDAYS.map((day) => (
-            <div key={day} className="py-2">
+            <div key={day} className="label py-2 !tracking-[0.08em]">
               {day}
             </div>
           ))}
@@ -932,7 +893,7 @@ function PaymentCalendarSection({
               return (
                 <div
                   key={`empty-${index}`}
-                  className="min-h-[64px] rounded-xl bg-black/[0.025] dark:bg-white/[0.03]"
+                  className="min-h-[64px] rounded-control"
                 />
               );
             }
@@ -970,42 +931,42 @@ function PaymentCalendarSection({
                     ? paymentTooltipTitle(dayItems, today)
                     : undefined
                 }
-                className={`group relative min-h-[64px] rounded-xl border p-2 outline-none transition ${
+                className={`group relative min-h-[64px] rounded-control p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft ${
                   isOverdue
-                    ? "border-red-200 bg-red-50 shadow-sm dark:border-red-900/60 dark:bg-red-950/25"
+                    ? "bg-amber-pastel"
                     : isToday
-                      ? "border-brand/35 bg-brand/10 shadow-sm"
+                      ? "bg-accent-soft"
                       : dayItems.length > 0
-                        ? "border-amber-200 bg-amber-50/70 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/20"
-                        : "border-transparent bg-black/[0.025] dark:bg-white/[0.035]"
+                        ? "bg-amber-soft"
+                        : "bg-bg"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[12px] font-semibold ${
-                      isToday ? "bg-brand text-white" : "text-label-2"
+                    className={`flex h-5 min-w-5 items-center justify-center rounded-control px-1 text-[12px] font-semibold tabular-nums ${
+                      isToday ? "bg-accent text-on-accent" : "text-ink-2"
                     }`}
                   >
                     {day}
                   </span>
                   {dayItems.length > 1 && (
-                    <span className="rounded-full bg-black/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-label-2 dark:bg-white/10">
+                    <span className="font-mono text-[10px] text-dim">
                       {dayItems.length}
                     </span>
                   )}
                 </div>
                 {fixedSum > 0 && (
-                  <div className="mt-2 inline-flex max-w-full rounded-full bg-white/80 px-1.5 py-1 text-[11px] font-bold leading-none text-red-600 shadow-sm dark:bg-black/20 dark:text-red-300">
+                  <div className={`mt-2 text-[11px] font-bold leading-none tabular-nums ${isOverdue ? "text-amber-text" : "text-ink"}`}>
                     {compactMoney(fixedSum)}
                   </div>
                 )}
                 {fixedSum <= 0 && hasManual && (
-                  <div className="mt-2 inline-flex max-w-full rounded-full bg-white/80 px-1.5 py-1 text-[10px] font-semibold leading-none text-amber-700 shadow-sm dark:bg-black/20 dark:text-amber-300">
+                  <div className="mt-2 text-[10px] font-semibold leading-none text-amber-text">
                     вручн.
                   </div>
                 )}
                 {allPaid && (
-                  <div className="mt-2 inline-flex max-w-full rounded-full bg-emerald-50 px-1.5 py-1 text-[10px] font-semibold leading-none text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <div className="mt-2 text-[10px] font-semibold leading-none text-accent-text">
                     оплач.
                   </div>
                 )}
@@ -1023,9 +984,9 @@ function PaymentCalendarSection({
                 )}
                 {dayItems.length > 0 && (
                   <div
-                    className={`pointer-events-none absolute ${tooltipX} ${tooltipY} z-30 hidden w-64 rounded-2xl border border-[var(--separator)] bg-white p-3 text-left shadow-2xl group-hover:block group-focus:block dark:bg-[#2c2c2e]`}
+                    className={`card pointer-events-none absolute ${tooltipX} ${tooltipY} z-30 hidden w-64 p-3 text-left group-hover:block group-focus:block`}
                   >
-                    <div className="mb-2 text-[12px] font-semibold uppercase text-label-3">
+                    <div className="label mb-2">
                       {formatDateShort(iso)}
                     </div>
                     <div className="space-y-2">
@@ -1043,18 +1004,18 @@ function PaymentCalendarSection({
                               </span>
                             </span>
                             <span
-                              className={`shrink-0 text-[12px] font-semibold ${
+                              className={`shrink-0 text-[12px] font-semibold tabular-nums ${
                                 item.manualAmount
-                                  ? "text-amber-700 dark:text-amber-300"
+                                  ? "text-amber-text"
                                   : item.paid
-                                    ? "text-label-3"
-                                    : "text-slate-900 dark:text-slate-100"
+                                    ? "text-dim"
+                                    : "text-ink"
                               }`}
                             >
                               {paymentAmountText(item)}
                             </span>
                           </div>
-                          <div className="mt-0.5 pl-3.5 text-[11px] text-label-2">
+                          <div className="mt-0.5 pl-3.5 text-[11px] text-dim">
                             {paymentKindLabel(item.kind)} ·{" "}
                             {paymentStateText(item, today)}
                           </div>
@@ -1069,11 +1030,11 @@ function PaymentCalendarSection({
         </div>
 
         {items.length === 0 ? (
-          <div className="px-4 py-4 text-center text-[14px] text-label-2">
+          <div className="px-4 py-4 text-center text-[14px] text-dim">
             На этот месяц оплат не запланировано.
           </div>
         ) : (
-          <div className="border-t border-[var(--separator)]">
+          <div className="border-t border-line">
             {items.map((item, index) => {
               const opener = openByKind(item.kind);
               const overdue = !item.paid && item.date < today;
@@ -1083,9 +1044,7 @@ function PaymentCalendarSection({
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentKindClass(
-                          item.kind
-                        )}`}
+                        className={`shrink-0 ${paymentKindClass(item.kind)}`}
                       >
                         {paymentKindLabel(item.kind)}
                       </span>
@@ -1093,21 +1052,19 @@ function PaymentCalendarSection({
                         {item.title}
                       </span>
                     </div>
-                    <div className="mt-1 text-[12px] text-label-2">
+                    <div className="mt-1 text-[12px] text-dim">
                       {formatDateShort(item.date)}
                       {" · "}
                       {paymentStateText(item, today)}
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 text-right text-[15px] font-semibold ${
+                    className={`shrink-0 text-right text-[15px] font-semibold tabular-nums ${
                       item.paid
-                        ? "text-label-3"
-                        : overdue
-                          ? "text-red-600 dark:text-red-300"
-                          : item.manualAmount
-                            ? "text-amber-700 dark:text-amber-300"
-                            : ""
+                        ? "text-dim"
+                        : overdue || item.manualAmount
+                          ? "text-amber-text"
+                          : ""
                     }`}
                   >
                     {amountText}
@@ -1115,14 +1072,14 @@ function PaymentCalendarSection({
                 </>
               );
               const className = `flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${
-                index > 0 ? "border-t border-[var(--separator)]" : ""
+                index > 0 ? "border-t border-line" : ""
               }`;
               return opener ? (
                 <button
                   key={item.key}
                   type="button"
                   onClick={opener}
-                  className={`${className} active:bg-black/[0.03] dark:active:bg-white/5`}
+                  className={`${className} active:bg-bg`}
                 >
                   {content}
                 </button>
@@ -1152,9 +1109,9 @@ function Metric({
 }) {
   const inner = (
     <>
-      <div className="text-[12px] text-label-2">{label}</div>
-      <div className="mt-0.5 text-[15px] font-semibold tabular-nums">{value}</div>
-      {hint && <div className="text-[11px] text-label-3">{hint}</div>}
+      <div className="text-[12px] text-dim">{label}</div>
+      <div className="mt-1 font-display text-[16px] font-bold tabular-nums tracking-[-0.01em]">{value}</div>
+      {hint && <div className="text-[11px] text-dim">{hint}</div>}
     </>
   );
   return onClick ? (
@@ -1211,13 +1168,12 @@ function ReminderPaymentPanel({
   const [error, setError] = useState("");
 
   const amount = Math.abs(Number(amountText.replace(/\s/g, "").replace(",", ".")));
-  const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+  const fieldCls = "field w-full min-h-[44px] px-3.5 py-2.5";
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-[13px] font-medium ${
+    `px-3 py-1.5 text-[13px] font-medium ${
       active
-        ? "bg-brand text-white"
-        : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+        ? "chip-on"
+        : "chip"
     }`;
 
   function submit() {
@@ -1240,7 +1196,7 @@ function ReminderPaymentPanel({
             <div className="truncate text-[15px] font-semibold">
               {reminder.title}
             </div>
-            <div className="text-[13px] text-label-2">
+            <div className="text-[13px] text-dim">
               {relativeDayLabel(reminder.iso)} · {subtitleAmount}
             </div>
           </div>
@@ -1248,7 +1204,7 @@ function ReminderPaymentPanel({
             type="button"
             onClick={onCancel}
             aria-label="Закрыть"
-            className="shrink-0 text-label-3"
+            className="shrink-0 text-dim"
           >
             ✕
           </button>
@@ -1315,14 +1271,14 @@ function ReminderPaymentPanel({
         )}
 
         {cardPayment && (
-          <p className="text-[13px] text-label-2">
+          <p className="text-[13px] text-dim">
             Оплата кредитки запишется переводом: выбранный счёт уменьшится,
             баланс карты приблизится к нулю.
           </p>
         )}
 
         {error && (
-          <p className="text-[13px] font-medium text-red-600 dark:text-red-400">
+          <p className="text-error text-[13px] font-medium">
             {error}
           </p>
         )}
@@ -1335,7 +1291,7 @@ function ReminderPaymentPanel({
                 reminder.onOpen?.();
                 onCancel();
               }}
-              className="flex-1 rounded-xl bg-black/[0.06] py-3 text-[15px] font-semibold text-brand dark:bg-white/10"
+              className="btn-quiet flex-1 text-[15px]"
             >
               Раздел
             </button>
@@ -1343,7 +1299,7 @@ function ReminderPaymentPanel({
           <button
             type="button"
             onClick={submit}
-            className="flex-[2] rounded-xl bg-brand py-3 text-[15px] font-semibold text-white disabled:opacity-40"
+            className="btn-primary flex-[2] text-[15px]"
             disabled={!accountId}
           >
             Записать
@@ -1367,11 +1323,7 @@ function DeltaBadge({
   const good = up === goodUp;
   return (
     <span
-      className={`text-[12px] font-medium ${
-        good
-          ? "text-emerald-600 dark:text-emerald-400"
-          : "text-red-500 dark:text-red-400"
-      }`}
+      className={`text-[12px] font-medium ${good ? "text-accent-text" : "text-amber-text"}`}
     >
       {up ? "▲" : "▼"}
       {Math.abs(pct)}%
@@ -1381,7 +1333,7 @@ function DeltaBadge({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-label-2">
+    <div className="label mb-2 px-1">
       {children}
     </div>
   );

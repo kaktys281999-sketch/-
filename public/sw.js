@@ -2,7 +2,18 @@
 // Данные и так в localStorage, поэтому кешируем только статику.
 // v6: новое имя удаляет старый кеш, в который годами копились уникальные
 // /version.json?t=… (каждая проверка обновления оседала отдельной записью).
-const CACHE = "finance-shell-v6";
+// v7: оформление ERG, шрифты своим сервером (public/fonts). Их адреса лежат
+// в CSS, а не в HTML, поэтому кладём их в кеш списком.
+const CACHE = "finance-shell-v7";
+const FONTS = [
+  "/fonts/golos-text-cyrillic.woff2",
+  "/fonts/golos-text-latin.woff2",
+  "/fonts/inter-cyrillic.woff2",
+  "/fonts/inter-latin.woff2",
+  "/fonts/inter-rub.woff2",
+  "/fonts/jetbrains-mono-cyrillic.woff2",
+  "/fonts/jetbrains-mono-latin.woff2",
+];
 
 // Служебные адреса: проверка версии и страницы PIN-шлюза nginx. Их всегда
 // берём из сети и никогда не кешируем.
@@ -20,7 +31,9 @@ self.addEventListener("install", (event) => {
         const html = await res.clone().text();
         const cache = await caches.open(CACHE);
         await cache.put("/", res);
-        const assets = [...new Set(html.match(/\/_next\/static\/[^"'\s)]+/g) || [])];
+        const assets = [
+          ...new Set([...(html.match(/\/_next\/static\/[^"'\s)]+/g) || []), ...FONTS]),
+        ];
         await Promise.all(
           assets.map((a) =>
             fetch(a)

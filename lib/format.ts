@@ -1,7 +1,8 @@
 // Форматирование суммы вида «12 345 ₽». Отрицательные — со знаком минус.
 export function formatMoney(value: number): string {
   const rounded = Math.round(value);
-  const sign = rounded < 0 ? "-" : "";
+  // Настоящий знак минуса (U+2212): дефис короче плюса и висит выше цифр
+  const sign = rounded < 0 ? "\u2212" : "";
   const abs = Math.abs(rounded);
   // Разделитель тысяч — неразрывный пробел
   const grouped = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");

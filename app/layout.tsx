@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import "./erg-tokens.css";
+import "./erg-fonts.css";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -14,7 +16,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#0B0716",
+  // Под тёмную тему по умолчанию. Скрипт темы перекрашивает под выбранную.
+  // Копия роли bg тёмной темы из app/erg-tokens.css.
+  themeColor: "#0F1720",
 };
 
 export default function RootLayout({

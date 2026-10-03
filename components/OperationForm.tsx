@@ -22,10 +22,10 @@ import {
 import { accountColor } from "@/lib/accounts";
 
 const chipCls = (active: boolean) =>
-  `rounded-full px-3.5 py-2 text-sm font-medium transition ${
+  `px-3.5 py-2 text-sm font-medium transition ${
     active
-      ? "bg-brand text-white"
-      : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+      ? "chip-on"
+      : "chip"
   }`;
 
 // Дата «вчера» в ISO
@@ -223,9 +223,8 @@ export function OperationForm({
   }
 
   const labelCls =
-    "block text-[13px] font-medium uppercase tracking-wide text-label-2 mb-2";
-  const fieldCls =
-    "w-full rounded-xl bg-black/[0.04] px-3.5 py-3 outline-none focus:ring-2 focus:ring-brand/40 dark:bg-white/[0.06] dark:text-slate-100";
+    "block label mb-2";
+  const fieldCls = "field w-full min-h-[44px] px-3.5 py-2.5";
   const draftAmount =
     Math.abs(Number(draft.amount.replace(/\s/g, "").replace(",", "."))) || 0;
   const fromAccount = state.accounts.find((a) => a.id === draft.accountId);
@@ -246,7 +245,7 @@ export function OperationForm({
           (initial.accountId === a.id || initial.toAccountId === a.id));
       return originalCovered
         ? [
-            `Счёт «${a.name}» сверен ${formatDateShort(r.date)}: запись с более ранней датой уже учтена в его остатке и не изменит его`,
+            `Счёт «${a.name}» сверен ${formatDateShort(r.date)}, запись с более ранней датой уже учтена в его остатке и не изменит его`,
           ]
         : [];
     });
@@ -300,13 +299,13 @@ export function OperationForm({
           }}
           placeholder="0"
           autoFocus={!initial}
-          className="w-auto max-w-[80%] bg-transparent text-center text-[52px] font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-label-3"
+          className="num w-auto max-w-[80%] bg-transparent text-center text-[52px] leading-none outline-none placeholder:text-edge"
           required
         />
-        <span className="text-[40px] font-semibold text-label-3">₽</span>
+        <span className="font-display text-[40px] font-bold text-dim">₽</span>
       </div>
       {error && (
-        <p className="-mt-3 text-center text-[13px] font-medium text-red-600 dark:text-red-400">
+        <p className="text-error -mt-3 text-center text-[13px] font-medium">
           {draft.type === "transfer" &&
           (!draft.toAccountId || draft.toAccountId === draft.accountId)
             ? "Выберите счёт-получатель"
@@ -329,7 +328,7 @@ export function OperationForm({
                 return { ...d, amount: String(next) };
               });
             }}
-            className="rounded-full bg-black/[0.06] px-3.5 py-1.5 text-[13px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300"
+            className="chip min-h-[36px] px-3.5 text-[13px] font-medium tabular-nums"
           >
             +{q}
           </button>
@@ -346,10 +345,10 @@ export function OperationForm({
               type="button"
               key={t.type}
               onClick={() => handleTypeChange(t.type)}
-              className={`rounded-xl px-3 py-2.5 text-[14px] font-medium ${
+              className={`px-3 py-2.5 text-[14px] font-medium ${
                 draft.type === t.type
-                  ? "bg-brand text-white"
-                  : "bg-black/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                  ? "chip-on"
+                  : "chip"
               }`}
             >
               {t.label}
@@ -391,7 +390,7 @@ export function OperationForm({
               )}`}
             >
               <span
-                className="h-2.5 w-2.5 rounded-full ring-1 ring-black/5"
+                className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: accountColor(a.id) }}
               />
               {a.name}
@@ -416,7 +415,7 @@ export function OperationForm({
                   )}`}
                 >
                   <span
-                    className="h-2.5 w-2.5 rounded-full ring-1 ring-black/5"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: accountColor(a.id) }}
                   />
                   {a.name}
@@ -429,7 +428,7 @@ export function OperationForm({
       {fromCreditCard &&
         draft.type !== "income" &&
         draft.type !== "transfer" && (
-          <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
             Долг по карте станет {formatMoney(fromDebtAfter)} ·{" "}
             {onHandDrop > 0
               ? `На руках уменьшится на ${formatMoney(onHandDrop)} (переплата)`
@@ -441,7 +440,7 @@ export function OperationForm({
         )}
 
       {draft.type === "transfer" && fromCreditCard && (
-        <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <p className="rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
           Перевод с кредитки: долг станет{" "}
           {formatMoney(fromDebtAfter)}
           {(fromAccount.creditLimit ?? 0) > 0
@@ -451,7 +450,7 @@ export function OperationForm({
       )}
 
       {draft.type === "transfer" && toCreditCard && (
-        <p className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[13px] text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+        <p className="rounded-control bg-accent-soft px-3.5 py-2.5 text-[13px] text-accent-soft-text">
           Оплата карты уменьшит долг до{" "}
           {formatMoney(Math.max(0, toCardDebt - draftAmount))}
           {toOverpayAfter > 0
@@ -484,17 +483,17 @@ export function OperationForm({
             type="date"
             value={draft.date}
             onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value }))}
-            className={`${fieldCls} flex-1`}
+            className={`${fieldCls} min-w-0 flex-1`}
             required
           />
         </div>
         {!initial && validDate && draft.date !== todayISO() && (
-          <p className="mt-1.5 text-[12px] font-medium text-amber-700 dark:text-amber-300">
-            Дата не сегодняшняя: {formatDateLong(draft.date)}
+          <p className="mt-1.5 text-[12px] font-medium text-amber-text">
+            Дата не сегодняшняя, {formatDateLong(draft.date)}
           </p>
         )}
         {reconciledHints.map((h) => (
-          <p key={h} className="mt-1.5 text-[12px] text-label-2">
+          <p key={h} className="mt-1.5 text-[12px] text-dim">
             {h}
           </p>
         ))}
@@ -516,14 +515,14 @@ export function OperationForm({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 rounded-2xl bg-black/[0.06] py-3.5 text-[17px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200"
+            className="btn-quiet flex-1 min-h-[52px] text-[16px]"
           >
             Отмена
           </button>
         )}
         <button
           type="submit"
-          className="flex-[2] rounded-2xl bg-brand py-3.5 text-[17px] font-semibold text-white"
+          className="btn-primary flex-[2] min-h-[52px] text-[16px]"
         >
           {submitLabel}
         </button>

@@ -14,13 +14,12 @@ export function UndoToast({
 }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-4">
-      <div className="animate-fadein pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg ring-1 ring-white/10 dark:bg-slate-800">
+      <div className="toast animate-fadein pointer-events-auto flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm">
         <span className="flex-1">{message}</span>
         <button
           type="button"
           onClick={onAction}
-          className="font-semibold text-brand"
-          style={{ color: "#a78bfa" }}
+          className="toast-action font-semibold"
         >
           {actionLabel}
         </button>
@@ -28,7 +27,7 @@ export function UndoToast({
           type="button"
           onClick={onClose}
           aria-label="Закрыть"
-          className="text-slate-400 active:text-white"
+          className="toast-close"
         >
           ✕
         </button>
