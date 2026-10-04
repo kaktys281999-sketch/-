@@ -2,24 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Оформление ERG. Значения только из ролей app/erg-tokens.css, здесь их нет.
-   Компоненты повторяют Moe-portfolio/design-system/components.css: кнопка
-   радиусом 8 и высотой от 44, карточка с волосяной границей line, подпись
-   моноширинным капсом. В светлой теме теней нет, разделяем границей и подложкой. */
-
-:root {
-  color-scheme: light;
-}
-/* В токенах ERG у янтарных подложек нет тёмных значений, и в тёмной теме они
-   остались бы светлыми пятнами с белым текстом. Делаем как ERG делает с
-   остальными мягкими ролями (accent-soft, success-soft, danger-soft): подложка
-   становится тёмной ступенью, а цвет несёт текст amber-text. Вопрос в
-   дизайн-систему, 03.10.2026: завести эти значения в tokens.json. */
-[data-theme="dark"] {
-  color-scheme: dark;
-  --amber-soft: var(--erg-dark-surface2);
-  --amber-pastel: var(--erg-dark-surface3);
-}
+/* Компоненты в облике Copilot Money на бренде ERG. Значения только из
+   app/fin-theme.css (цвет, форма, движение) и app/erg-tokens.css (шрифты),
+   здесь их нет. Замер референса в docs/РАЗБОР-COPILOT.md. */
 
 html,
 body {
@@ -27,8 +12,8 @@ body {
 }
 
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--fin-bg);
+  color: var(--fin-ink);
   font-family: var(--t);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -54,31 +39,27 @@ input[type="number"] {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--dim);
+  color: var(--fin-dim);
 }
 
 @layer components {
-  /* Карточка и блок. Бумага на подложке, граница line */
+  /* Карточка Copilot: градиент тёмно-синего без рамки, в светлой теме белая с
+     мягкой тенью. Радиус 24 */
   .card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--erg-radius-block);
+    background-color: var(--fin-card);
+    background-image: var(--fin-card-img);
+    box-shadow: var(--fin-card-shadow);
+    border-radius: var(--fin-r-card);
   }
 
-  /* Шапка и нижняя панель поверх содержимого: подложка страницы или бумаги
-     с лёгкой прозрачностью и размытием под ней */
+  /* Шапка поверх содержимого: подложка страницы с прозрачностью и размытием */
   .bar {
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-  }
-  .bar-paper {
-    background: color-mix(in srgb, var(--paper) 92%, transparent);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    background: color-mix(in srgb, var(--fin-bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
   }
 
-  /* Подпись раздела. Моно, капс, разрядка 0,14 em, как label в типошкале ERG */
+  /* Подпись раздела. Моноширинный капс ERG, на месте капса Copilot «TO REVIEW» */
   .label {
     font-family: var(--m);
     font-size: 11px;
@@ -86,42 +67,19 @@ textarea::placeholder {
     font-weight: 400;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--dim);
-  }
-
-  /* Вторичный текст в режиме чертежа, белое по синему (правило blueprint_mode:
-     вторичный цвет blue faded, контраст 4,65). Примитив, а не роль accent-soft:
-     в тёмной теме роль становится тёмной подложкой, а синий блок остаётся синим. */
-  .label.on-blue-2,
-  .on-blue-2 {
-    color: var(--erg-blue-faded);
-  }
-
-  /* Всплывающее сообщение. Инверсная полоса ERG (surface-dark, on-dark),
-     в тёмной теме на ступень светлее фона, иначе сольётся */
-  .toast {
-    background: var(--surface-dark);
-    color: var(--on-dark);
-  }
-  [data-theme="dark"] .toast {
-    background: var(--erg-dark-surface3);
-  }
-  .toast-action {
-    color: var(--accent-bright);
-  }
-  .toast-close {
-    color: var(--on-dark-dim);
+    color: var(--fin-dim);
   }
 
   /* Крупное число. Golos, плотная разрядка, цифры одной ширины */
   .num {
     font-family: var(--d);
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Кнопки. Три уровня, как в дизайн-системе. Залитая одна на экран */
+  /* Кнопки. Главная синяя со «стеклом» Copilot (внутренние блики их кнопки
+     Get started, шесть слоёв), остальные пилюлями */
   .btn-primary,
   .btn-tint,
   .btn-ghost,
@@ -131,153 +89,258 @@ textarea::placeholder {
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    border-radius: var(--erg-radius-control);
     font-weight: 600;
     transition:
-      background-color var(--m-fast),
-      color var(--m-fast);
+      opacity var(--fin-dur) var(--fin-ease),
+      transform 0.08s ease;
   }
   .btn-primary {
-    background: var(--accent);
-    color: var(--on-accent);
+    border-radius: var(--fin-r-button);
+    background: var(--fin-accent);
+    color: var(--fin-on-accent);
+    box-shadow:
+      inset 0 24px 64px -12px rgba(255, 255, 255, 0.16),
+      inset 0 -24px 40px -12px rgba(0, 0, 0, 0.16),
+      inset 0 0.64px 1.15px -0.5px rgba(255, 255, 255, 0.16),
+      inset 0 1.93px 3.48px -1px rgba(255, 255, 255, 0.17),
+      inset 0 5.1px 9.2px -1.5px rgba(255, 255, 255, 0.19),
+      inset 0 16px 28.8px -2px rgba(255, 255, 255, 0.24);
   }
-  .btn-primary:hover,
   .btn-primary:active {
-    background: var(--accent-dark);
+    opacity: 0.9;
   }
   .btn-tint {
-    background: var(--accent-soft);
-    color: var(--accent-soft-text);
-  }
-  .btn-tint:hover,
-  .btn-tint:active {
-    background: var(--accent-pastel);
-    color: var(--accent-dark);
-  }
-  /* Тёмные состояния как в components.css ERG, там тоже ступень surface3 */
-  [data-theme="dark"] .btn-tint:hover,
-  [data-theme="dark"] .btn-tint:active {
-    background: var(--erg-dark-surface3);
-    color: var(--accent-bright);
+    border-radius: 999px;
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
   }
   .btn-ghost {
+    border-radius: 999px;
     background: transparent;
-    color: var(--accent-text);
+    color: var(--fin-accent-text);
   }
-  .btn-ghost:hover,
   .btn-ghost:active {
-    background: var(--accent-soft);
-    color: var(--accent-hover);
+    background: var(--fin-accent-soft);
   }
   /* Нейтральная второстепенная: «Отмена», «Закрыть» */
   .btn-quiet {
-    background: var(--bg);
-    color: var(--ink-2);
-    box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: var(--fin-r-button);
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
   }
   .btn-primary:disabled,
   .btn-tint:disabled,
   .btn-quiet:disabled {
-    background: var(--line);
-    color: var(--dim);
+    background: var(--fin-inset);
+    color: var(--fin-dim);
     box-shadow: none;
     cursor: not-allowed;
   }
 
-  /* Выбор из нескольких: тип, категория, счёт. Состояние показывают подложка
-     и текст, цветной рамки у выбранного нет (правило borders) */
+  /* Выбор из нескольких: тип, категория, счёт. Пилюли, выбранная синим тоном */
   .chip {
-    background: var(--bg);
-    color: var(--ink-2);
-    box-shadow: inset 0 0 0 1px var(--line);
-    border-radius: var(--erg-radius-control);
+    border-radius: 999px;
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
   }
   .chip-on {
-    background: var(--accent-pastel);
-    color: var(--accent-dark);
+    border-radius: 999px;
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
     font-weight: 600;
-    border-radius: var(--erg-radius-control);
-  }
-  [data-theme="dark"] .chip-on {
-    background: var(--erg-dark-surface3);
-    color: var(--accent-bright);
   }
 
-  /* Поле ввода. Фокус кольцом accent-soft 3px, как erg-input */
+  /* Вкладки разделов сверху, как в мобильном Copilot: активная на подложке */
+  .tab {
+    border-radius: 999px;
+    color: var(--fin-dim);
+    white-space: nowrap;
+    transition: color var(--fin-dur) var(--fin-ease);
+  }
+  .tab-on {
+    border-radius: 999px;
+    background: var(--fin-inset);
+    color: var(--fin-ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Поле ввода. Подложка строки, фокус кольцом акцента */
   .field {
-    background: var(--paper);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: var(--erg-radius-control);
+    background: var(--fin-inset);
+    color: var(--fin-ink);
+    border: 1px solid transparent;
+    border-radius: var(--fin-r-row);
     outline: none;
-    transition: border-color var(--m-fast);
   }
   .field:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--fin-accent);
+    box-shadow: 0 0 0 3px var(--fin-accent-soft);
   }
 
-  /* Бейджи. Синий, янтарный, нейтральный. На янтаре только тёмный текст */
+  /* Бейджи и метки */
   .badge {
     display: inline-flex;
     align-items: center;
     min-height: 22px;
     padding: 0 8px;
-    border-radius: var(--erg-radius-pill);
+    border-radius: var(--fin-r-tag);
     font-size: 12px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
   }
   .badge-blue {
-    background: var(--accent-pastel);
-    color: var(--accent-dark);
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
   }
-  [data-theme="dark"] .badge-blue {
-    background: var(--erg-dark-surface3);
-    color: var(--accent-bright);
+  .badge-pos {
+    background: var(--fin-pos-soft);
+    color: var(--fin-pos);
   }
-  .badge-amber {
-    background: var(--amber-pastel);
-    color: var(--erg-ink);
+  .badge-neg {
+    background: var(--fin-neg-soft);
+    color: var(--fin-neg);
   }
-  [data-theme="dark"] .badge-amber {
-    color: var(--amber-text);
+  .badge-warn {
+    background: var(--fin-warn-soft);
+    color: var(--fin-warn);
   }
-  .badge-amber-strong {
-    background: var(--amber);
-    color: var(--erg-ink);
+  /* сегодня и просрочка: сплошная заливка */
+  .badge-neg-strong {
+    background: var(--fin-neg-fill);
+    color: #ffffff;
   }
   .badge-neutral {
-    background: var(--bg);
-    color: var(--ink-2);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
   }
 
-  /* Ошибка ввода и разрушительное действие. В светлой теме роль danger. В тёмной
-     её контраст на бумаге 2,7, читать нельзя, поэтому там текст янтарём.
-     Стоит последним в слое: перекрывает цвет кнопок вроде btn-quiet. */
-  .text-error {
-    color: var(--danger);
+  /* Метка в конце линии трат, Copilot «$125 under»: заливка, тёмный текст,
+     радиус 8, отступы 3 9 3 7, 14px вес 650 разрядка −0.28px */
+  .tag-under,
+  .tag-over {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px 3px 7px;
+    border-radius: var(--fin-r-tag);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  [data-theme="dark"] .text-error {
-    color: var(--amber-text);
+  .tag-under {
+    background: var(--fin-pos-fill);
+    color: var(--fin-on-fill);
+  }
+  .tag-over {
+    background: var(--fin-neg-fill);
+    color: #ffffff;
+  }
+
+  /* Категория. Цвет задаётся переменной --cat на элементе (lib/categoryStyle.ts):
+     текст цветом категории, подложка её же тоном. В светлой теме текст темнее */
+  .cat-text {
+    color: var(--cat);
+  }
+  [data-theme="light"] .cat-text {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+  .cat-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fin-r-row);
+    background: color-mix(in srgb, var(--cat) 18%, transparent);
+  }
+  .cat-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: var(--fin-r-tag);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 15%, transparent);
+  }
+  [data-theme="light"] .cat-tag {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+
+  /* Выбранная категория в форме своим цветом, как метка категории */
+  .chip-cat-on {
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 20%, transparent);
+  }
+  [data-theme="light"] .chip-cat-on {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+
+  /* Кнопка «+» новой операции. Круглая, синее «стекло» как у главной кнопки */
+  .fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 999px;
+    background: var(--fin-accent);
+    color: var(--fin-on-accent);
+    box-shadow:
+      inset 0 24px 64px -12px rgba(255, 255, 255, 0.16),
+      inset 0 -24px 40px -12px rgba(0, 0, 0, 0.16),
+      inset 0 1.93px 3.48px -1px rgba(255, 255, 255, 0.17),
+      inset 0 16px 28.8px -2px rgba(255, 255, 255, 0.24),
+      0 10px 30px -8px rgba(37, 99, 235, 0.55);
+  }
+
+  /* Всплывающее сообщение. Тёмная плашка в обеих темах */
+  .toast {
+    background: #0b1d38;
+    color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+  }
+  .toast-action {
+    color: var(--erg-blue-bright);
+  }
+  .toast-close {
+    color: #597caa;
+  }
+
+  /* Ошибка ввода и разрушительное действие. Стоит последним в слое:
+     перекрывает цвет кнопок вроде btn-quiet */
+  .text-error {
+    color: var(--fin-neg);
   }
 }
 
 @layer utilities {
   .animate-fadein {
-    animation: fadein var(--m-quick) var(--m-out) both;
+    animation: fadein var(--fin-dur) var(--fin-ease) both;
+  }
+  .animate-sheet {
+    animation: sheet-in var(--fin-dur) var(--fin-ease) both;
   }
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @keyframes fadein {
   from {
     opacity: 0;
-    transform: translateY(var(--m-lift));
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -285,17 +348,29 @@ textarea::placeholder {
   }
 }
 
-/* Нажатие. Только transform, без задержек */
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Нажатие. Только transform */
 button {
   transition: transform 0.08s ease;
 }
 button:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 /* Правило motion_reduced */
 @media (prefers-reduced-motion: reduce) {
-  .animate-fadein {
+  .animate-fadein,
+  .animate-sheet {
     animation: none;
   }
   button,

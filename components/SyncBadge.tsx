@@ -15,10 +15,10 @@ export function SyncBadge() {
 
   const map = {
     syncing: { icon: "↻", cls: "text-dim", label: "Синхронизация…", spin: true },
-    ok: { icon: "✓", cls: "text-accent-text", label: "Синхронизировано", spin: false },
-    error: { icon: "!", cls: "badge-amber-strong", label: "Ошибка синхронизации", spin: false },
+    ok: { icon: "✓", cls: "text-pos", label: "Синхронизировано", spin: false },
+    error: { icon: "!", cls: "badge-neg-strong", label: "Ошибка синхронизации", spin: false },
     idle: { icon: "↻", cls: "text-dim", label: "Синхронизировать", spin: false },
-    offline: { icon: "!", cls: "badge-amber-strong", label: "Нет сети", spin: false },
+    offline: { icon: "!", cls: "badge-warn", label: "Нет сети", spin: false },
   } as const;
 
   const s = map[status] ?? map.idle;

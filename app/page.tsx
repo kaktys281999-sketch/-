@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import { monthKey } from "@/lib/format";
 import { Operation } from "@/lib/types";
 import { MonthSwitcher } from "@/components/MonthSwitcher";
@@ -12,38 +12,19 @@ import { Credits } from "@/components/Credits";
 import { Subscriptions } from "@/components/Subscriptions";
 import { Settings } from "@/components/Settings";
 import { SyncBadge } from "@/components/SyncBadge";
-import { SaveButton } from "@/components/SaveButton";
-import {
-  IconSummary,
-  IconAdd,
-  IconList,
-  IconDebts,
-  IconCredit,
-  IconSubscriptions,
-  IconSettings,
-} from "@/components/icons";
 
-type Tab =
-  | "summary"
-  | "add"
-  | "operations"
-  | "debts"
-  | "credits"
-  | "subscriptions"
-  | "settings";
+// Навигация как в мобильном Copilot Money (решение Тимура 04.10.2026): разделы
+// вкладками-пилюлями сверху с прокруткой, новая операция круглой кнопкой «+»
+// и окном поверх экрана. Раньше было семь вкладок внизу, на телефоне тесно.
+type Tab = "summary" | "operations" | "debts" | "credits" | "subscriptions" | "settings";
 
-const TABS: {
-  id: Tab;
-  label: string;
-  Icon: ComponentType<{ className?: string }>;
-}[] = [
-  { id: "summary", label: "Сводка", Icon: IconSummary },
-  { id: "add", label: "Добавить", Icon: IconAdd },
-  { id: "operations", label: "Операции", Icon: IconList },
-  { id: "debts", label: "Долги", Icon: IconDebts },
-  { id: "credits", label: "Кредиты", Icon: IconCredit },
-  { id: "subscriptions", label: "Подписки", Icon: IconSubscriptions },
-  { id: "settings", label: "Настройки", Icon: IconSettings },
+const TABS: { id: Tab; label: string }[] = [
+  { id: "summary", label: "Сводка" },
+  { id: "operations", label: "Операции" },
+  { id: "debts", label: "Долги" },
+  { id: "credits", label: "Кредиты" },
+  { id: "subscriptions", label: "Подписки" },
+  { id: "settings", label: "Настройки" },
 ];
 
 export default function Home() {
@@ -55,18 +36,19 @@ export default function Home() {
     seq: 0,
   });
 
-  // Переход в «Добавить» с готовым черновиком (например, перевод со счёта,
-  // нажатый на «Сводке»). Сбрасывается при любом другом выборе вкладки.
+  // Окно новой операции. Черновик приходит, например, переводом со счёта,
+  // нажатым на «Сводке».
+  const [addOpen, setAddOpen] = useState(false);
   const [addPrefill, setAddPrefill] = useState<Partial<Omit<Operation, "id">> | undefined>();
+  const tabsRef = useRef<HTMLElement>(null);
 
-  function goTab(id: Tab) {
-    setAddPrefill(undefined);
-    setTab(id);
+  function openAdd(prefill?: Partial<Omit<Operation, "id">>) {
+    setAddPrefill(prefill);
+    setAddOpen(true);
   }
 
   function openTransferFrom(accountId: string) {
-    setAddPrefill({ type: "transfer", category: "", accountId });
-    setTab("add");
+    openAdd({ type: "transfer", category: "", accountId });
   }
 
   function openSearch(q: string) {
@@ -74,11 +56,21 @@ export default function Home() {
     setTab("operations");
   }
 
-  // Новая вкладка открывается сверху. Раньше она наследовала прокрутку
-  // прошлой и открывалась где-то в середине списка.
+  // Новая вкладка открывается сверху, а её пилюля въезжает в видимую часть ленты
   useEffect(() => {
     window.scrollTo(0, 0);
+    tabsRef.current
+      ?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [tab]);
+
+  // Под открытым окном страница не прокручивается
+  useEffect(() => {
+    document.body.style.overflow = addOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [addOpen]);
 
   // Текущий месяц и работа с localStorage — только на клиенте, чтобы
   // статически отрендеренный HTML не расходился с гидрацией.
@@ -101,81 +93,54 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen flex-col">
-      {/* ===== Десктоп: верхняя панель вкладок ===== */}
-      <header className="bar sticky top-0 z-20 hidden border-b border-line md:block">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
-          <span className="font-display text-[20px] font-extrabold tracking-[-0.02em]">Финансы</span>
-          <nav className="flex items-center gap-1">
-            {TABS.map(({ id, label, Icon }) => {
+      <header className="bar sticky top-0 z-20">
+        <div className="mx-auto max-w-5xl px-4 pt-[max(12px,env(safe-area-inset-top))] md:px-6">
+          <div className="flex h-9 items-center justify-between">
+            <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Финансы</span>
+            <SyncBadge />
+          </div>
+          <nav
+            ref={tabsRef}
+            aria-label="Разделы"
+            className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 pb-3 pt-2 md:mx-0 md:px-0"
+          >
+            {TABS.map(({ id, label }) => {
               const active = tab === id;
               return (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => goTab(id)}
-                  className={`flex min-h-[36px] items-center gap-1.5 rounded-control px-3 text-[14px] font-medium transition-colors duration-fast ${
-                    active ? "chip-on" : "text-ink-2 hover:bg-bg"
-                  }`}
+                  data-tab={id}
+                  onClick={() => setTab(id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`min-h-[36px] shrink-0 px-3.5 text-[15px] ${active ? "tab-on" : "tab font-medium"}`}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
                   {label}
                 </button>
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <SaveButton />
-            <SyncBadge />
-          </div>
         </div>
       </header>
 
-      {/* ===== Телефон: заголовок раздела ===== */}
-      <header className="bar sticky top-0 z-10 px-4 pb-2 pt-3 md:hidden">
-        <div className="flex items-end justify-between">
-          <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.025em]">
-            {title}
-          </h1>
-          <div className="flex items-center gap-2 pb-1.5">
-            <SaveButton />
-            <SyncBadge />
-          </div>
-        </div>
-      </header>
+      <div className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pb-32 pt-2 md:max-w-5xl md:px-6 md:pb-28 md:pt-4">
+        <h1 className="sr-only">{title}</h1>
 
-      <div className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pb-28 pt-1 md:max-w-5xl md:px-6 md:pb-12 md:pt-6">
-        {/* Десктоп: заголовок раздела */}
-        <h1 className="hidden font-display text-[28px] font-bold leading-[1.1] tracking-[-0.025em] md:block">
-          {title}
-        </h1>
-
-        {showMonthSwitcher && (
-          <MonthSwitcher value={month} onChange={setMonth} />
-        )}
+        {showMonthSwitcher && <MonthSwitcher value={month} onChange={setMonth} />}
 
         <div key={tab} className="animate-fadein space-y-4">
           {tab === "summary" && (
             <Summary
               month={month}
               onSelectMonth={setMonth}
+              onOpenOperations={() => setTab("operations")}
               onOpenDebts={() => setTab("debts")}
               onOpenCredits={() => setTab("credits")}
               onOpenSubscriptions={() => setTab("subscriptions")}
               onOpenSearch={openSearch}
               onTransferFrom={openTransferFrom}
-              onOpenSettings={() => goTab("settings")}
+              onOpenSettings={() => setTab("settings")}
             />
-          )}
-          {tab === "add" && (
-            <div className="md:mx-auto md:max-w-xl">
-              <AddOperation
-                initialPrefill={addPrefill}
-                onShowMonth={(m) => {
-                  setMonth(m);
-                  setTab("operations");
-                }}
-              />
-            </div>
           )}
           {tab === "operations" && (
             <div className="md:mx-auto md:max-w-4xl">
@@ -205,35 +170,48 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ===== Телефон: нижняя панель вкладок ===== */}
-      <nav className="bar-paper fixed inset-x-0 bottom-0 z-10 border-t border-line md:hidden">
-        <div className="mx-auto flex max-w-md px-0.5 pb-[env(safe-area-inset-bottom)]">
-          {TABS.map(({ id, label, Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => goTab(id)}
-                aria-label={label}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 pb-1.5 pt-2 transition-colors duration-fast ${
-                  active ? "text-accent-text" : "text-dim"
-                }`}
-              >
-                <Icon className="h-[23px] w-[23px]" />
-                <span
-                  className={`w-full truncate text-center text-[9.5px] leading-none tracking-tight ${
-                    active ? "font-semibold" : "font-medium"
-                  }`}
-                >
-                  {label}
-                </span>
+      {/* Новая операция: круглая кнопка «+», как у Copilot */}
+      {!addOpen && (
+        <button
+          type="button"
+          onClick={() => openAdd()}
+          aria-label="Добавить операцию"
+          className="fab fixed bottom-[max(20px,calc(env(safe-area-inset-bottom)+12px))] right-5 z-30 md:right-[max(24px,calc((100vw-64rem)/2))]"
+        >
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      )}
+
+      {addOpen && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Новая операция">
+          <button
+            type="button"
+            aria-label="Закрыть"
+            onClick={() => setAddOpen(false)}
+            className="absolute inset-0 bg-[color-mix(in_srgb,var(--fin-bg)_70%,transparent)] backdrop-blur-sm"
+          />
+          <div className="animate-sheet relative flex max-h-[100dvh] w-full flex-col bg-[var(--fin-bg)] md:max-h-[90vh] md:max-w-xl md:rounded-block md:shadow-2xl">
+            <div className="flex items-center justify-between px-4 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
+              <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Новая операция</span>
+              <button type="button" onClick={() => setAddOpen(false)} className="btn-ghost min-h-[40px] px-3 text-[15px]">
+                Закрыть
               </button>
-            );
-          })}
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))]">
+              <AddOperation
+                initialPrefill={addPrefill}
+                onShowMonth={(m) => {
+                  setAddOpen(false);
+                  setMonth(m);
+                  setTab("operations");
+                }}
+              />
+            </div>
+          </div>
         </div>
-      </nav>
+      )}
     </main>
   );
 }

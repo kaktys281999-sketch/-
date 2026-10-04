@@ -171,7 +171,7 @@ function CreditCard({
           <span className="truncate text-[15px] font-medium">{c.name}</span>
           <span className="shrink-0 text-[15px] font-semibold">
             {isPaidOff ? (
-              <span className="text-accent-text">
+              <span className="text-pos">
                 погашен
               </span>
             ) : (
@@ -192,8 +192,8 @@ function CreditCard({
                 <span
                   className={`badge ${
                     urgent
-                      ? "badge-amber-strong"
-                      : "badge-amber"
+                      ? "badge-neg-strong"
+                      : "badge-warn"
                   }`}
                 >
                   {relativeDayLabel(nextPaymentDate)}
@@ -478,7 +478,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
         <div className="text-[15px] font-semibold">{credit.name}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {v.isPaidOff ? (
-            <span className="text-accent-text">Погашен</span>
+            <span className="text-pos">Погашен</span>
           ) : (
             formatMoney(v.remaining)
           )}
@@ -711,7 +711,7 @@ function CreditDetail({ credit, onClose }: { credit: Credit; onClose: () => void
                   <span
                     className={
                       done
-                        ? "text-accent-text"
+                        ? "text-pos"
                         : "text-dim"
                     }
                   >

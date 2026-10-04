@@ -1142,6 +1142,34 @@ export function categoryBudget(
 }
 
 // Темп расходов за месяц: средний в день и прогноз на конец месяца (run-rate).
+// Накопленные траты месяца по дням, для линии трат на «Сводке» (как линия
+// Monthly spending в Copilot). Значение дня d это расходы, личные и рабочие,
+// как в monthSummary, с 1-го по d-е число. У текущего месяца дни после сегодня
+// null, линия обрывается на сегодня. У будущего месяца данных нет совсем.
+export function cumulativeSpending(
+  state: AppState,
+  month: string,
+  today: string
+): (number | null)[] {
+  const days = lastDayOfMonth(month);
+  const perDay = new Array<number>(days).fill(0);
+  for (const o of state.operations) {
+    if (o.deleted) continue;
+    if (o.type !== "expense_personal" && o.type !== "expense_work") continue;
+    if (monthKeyFromISO(o.date) !== month) continue;
+    const d = Number(o.date.slice(8, 10));
+    if (d >= 1 && d <= days) perDay[d - 1] += o.amount;
+  }
+  const todayMonth = monthKeyFromISO(today);
+  const lastDay =
+    month === todayMonth ? Math.min(days, Number(today.slice(8, 10))) : month < todayMonth ? days : 0;
+  let acc = 0;
+  return perDay.map((v, i) => {
+    acc += v;
+    return i < lastDay ? Math.round(acc * 100) / 100 : null;
+  });
+}
+
 export interface ExpensePace {
   daysElapsed: number;
   daysInMonth: number;

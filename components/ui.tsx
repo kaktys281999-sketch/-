@@ -120,9 +120,9 @@ export function SearchField({
   );
 }
 
-// Мини-столбчатый график (спарклайн): плюс синим вверх, минус янтарём вниз,
+// Мини-столбчатый график (спарклайн): плюс зелёным вверх, минус красным вниз,
 // относительно максимума по модулю. Тянется на всю ширину контейнера.
-// Красного и зелёного в палитре ERG нет: минус это повод посмотреть, а не тревога.
+// Цвета по смыслу разрешены для этого сервиса (Тимур, 04.10.2026).
 export function Sparkline({
   values,
   className = "",
@@ -158,7 +158,7 @@ export function Sparkline({
             y={y}
             width={barW}
             height={h}
-            fill={v >= 0 ? "var(--accent)" : "var(--amber)"}
+            fill={v >= 0 ? "var(--fin-pos-fill)" : "var(--fin-neg-fill)"}
           />
         );
       })}
@@ -191,9 +191,8 @@ export function ProgressBarThin({ percent }: { percent: number }) {
   );
 }
 
-// Денежная сумма. Минус по умолчанию янтарём (повод посмотреть), плюс по
-// желанию синим. Красного и зелёного в палитре ERG нет. Где минус обычен
-// (платежи, расходы), его не красим: colorNegative={false}.
+// Денежная сумма. Минус по умолчанию красным, плюс по желанию зелёным.
+// Где минус обычен (платежи, расходы), его не красим: colorNegative={false}.
 export function Money({
   value,
   className = "",
@@ -212,8 +211,8 @@ export function Money({
   const text =
     showPlus && value > 0 ? `+${formatMoney(value)}` : formatMoney(value);
   let color = "";
-  if (colorNegative && negative) color = "text-amber-text";
-  else if (colorPositive && positive) color = "text-accent-text";
+  if (colorNegative && negative) color = "text-neg";
+  else if (colorPositive && positive) color = "text-pos";
   return <span className={`${color} ${className}`}>{text}</span>;
 }
 

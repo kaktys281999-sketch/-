@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore, operationDelta } from "@/lib/store";
 import { UndoToast } from "./Toast";
-import { Operation, OpType } from "@/lib/types";
+import { Operation } from "@/lib/types";
 import {
   formatMoney,
   formatDateLong,
@@ -12,17 +12,8 @@ import {
 } from "@/lib/format";
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
+import { categoryStyle, categoryShort } from "@/lib/categoryStyle";
 
-// Метка типа операции, роли ERG: доход синим, рабочий расход янтарём,
-// личный и кредит нейтральными, перевод пустой точкой. Остальное говорит
-// знак суммы: плюс у дохода, минус у расхода.
-const TYPE_DOT: Record<OpType, string> = {
-  income: "bg-accent",
-  expense_personal: "bg-dim",
-  expense_work: "bg-amber",
-  credit_loan: "bg-ink-2",
-  transfer: "ring-[1.5px] ring-inset ring-dim",
-};
 
 export function Operations({
   month,
@@ -239,7 +230,7 @@ export function Operations({
           </Chip>
           {presentCategories.map((c) => (
             <Chip key={c} active={filter === c} onClick={() => setFilter(c)}>
-              {c}
+              <span aria-hidden>{categoryStyle(c).emoji}</span> {categoryShort(c)}
             </Chip>
           ))}
         </div>
@@ -268,31 +259,35 @@ export function Operations({
                 </span>
               )}
             </div>
-            <Card className="!p-0">
-              {ops.map((op, idx) => (
+            <Card className="!px-0 !py-1.5">
+              {ops.map((op) => (
                 <button
                   key={op.id}
                   type="button"
                   onClick={() => setEditing(op)}
-                  className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-bg ${
-                    idx > 0 ? "border-t border-line" : ""
-                  }`}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left active:bg-inset"
+                  style={{ ["--cat" as string]: categoryStyle(op.category, op.type).color }}
                 >
-                  <span
-                    aria-hidden
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${TYPE_DOT[op.type]}`}
-                  />
+                  <span aria-hidden className="cat-tile h-10 w-10 shrink-0 text-[19px]">
+                    {categoryStyle(op.category, op.type).emoji}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium">
-                      {op.type === "transfer" ? "Перевод" : op.category}
+                      {op.type === "transfer" ? "Перевод" : op.note || categoryShort(op.category)}
                     </div>
                     <div className="truncate text-[13px] text-dim">
-                      {op.type === "transfer"
-                        ? `${accountName(op.accountId)} → ${accountName(
-                            op.toAccountId ?? ""
-                          )}`
-                        : accountName(op.accountId)}
-                      {op.note ? ` · ${op.note}` : ""}
+                      {op.type === "transfer" ? (
+                        <>
+                          {accountName(op.accountId)} → {accountName(op.toAccountId ?? "")}
+                          {op.note ? ` · ${op.note}` : ""}
+                        </>
+                      ) : (
+                        <>
+                          <span className="cat-text font-medium">{categoryShort(op.category)}</span>
+                          {" · "}
+                          {accountName(op.accountId)}
+                        </>
+                      )}
                     </div>
                   </div>
                   {op.type === "transfer" ? (

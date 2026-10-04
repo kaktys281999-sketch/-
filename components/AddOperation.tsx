@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { Operation, Template } from "@/lib/types";
 import { OperationForm } from "./OperationForm";
 import { Card } from "./ui";
+import { categoryStyle } from "@/lib/categoryStyle";
 import { formatMoney, monthKeyFromISO } from "@/lib/format";
 
 export function AddOperation({
@@ -68,7 +69,7 @@ export function AddOperation({
   return (
     <div className="space-y-4">
       {lastAddedDate && (
-        <div className="flex items-center justify-between gap-3 rounded-block bg-accent-soft px-4 py-3 text-sm font-medium text-accent-soft-text">
+        <div className="flex items-center justify-between gap-3 rounded-block bg-pos-soft px-4 py-3 text-sm font-medium text-pos">
           <span>Операция добавлена ✓</span>
           <button
             type="button"
@@ -103,7 +104,7 @@ export function AddOperation({
                   onClick={() => !manageTpl && useTemplate(t)}
                   className="chip min-h-[40px] px-3.5 text-[14px] font-medium"
                 >
-                  {t.title}
+                  <span aria-hidden>{categoryStyle(t.category, t.type).emoji}</span> {t.title}
                 </button>
                 {manageTpl && (
                   <button

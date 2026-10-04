@@ -20,6 +20,7 @@ import {
   findRecentDuplicate,
 } from "@/lib/draft";
 import { accountColor } from "@/lib/accounts";
+import { categoryStyle } from "@/lib/categoryStyle";
 
 const chipCls = (active: boolean) =>
   `px-3.5 py-2 text-sm font-medium transition ${
@@ -361,16 +362,21 @@ export function OperationForm({
       <div>
         <label className={labelCls}>Категория</label>
         <div className="flex flex-wrap gap-2">
-          {sortedCategories.map((c) => (
-            <button
-              type="button"
-              key={c.name}
-              onClick={() => setDraft((d) => ({ ...d, category: c.name }))}
-              className={chipCls(draft.category === c.name)}
-            >
-              {c.name}
-            </button>
-          ))}
+          {sortedCategories.map((c) => {
+            const cs = categoryStyle(c.name, draft.type);
+            const on = draft.category === c.name;
+            return (
+              <button
+                type="button"
+                key={c.name}
+                onClick={() => setDraft((d) => ({ ...d, category: c.name }))}
+                className={`px-3.5 py-2 text-sm font-medium transition ${on ? "chip-cat-on" : "chip"}`}
+                style={{ ["--cat" as string]: cs.color }}
+              >
+                <span aria-hidden>{cs.emoji}</span> {c.name}
+              </button>
+            );
+          })}
         </div>
       </div>
       )}
@@ -428,7 +434,7 @@ export function OperationForm({
       {fromCreditCard &&
         draft.type !== "income" &&
         draft.type !== "transfer" && (
-          <p className="rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <p className="rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
             Долг по карте станет {formatMoney(fromDebtAfter)} ·{" "}
             {onHandDrop > 0
               ? `На руках уменьшится на ${formatMoney(onHandDrop)} (переплата)`
@@ -440,7 +446,7 @@ export function OperationForm({
         )}
 
       {draft.type === "transfer" && fromCreditCard && (
-        <p className="rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
+        <p className="rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
           Перевод с кредитки: долг станет{" "}
           {formatMoney(fromDebtAfter)}
           {(fromAccount.creditLimit ?? 0) > 0
@@ -488,7 +494,7 @@ export function OperationForm({
           />
         </div>
         {!initial && validDate && draft.date !== todayISO() && (
-          <p className="mt-1.5 text-[12px] font-medium text-amber-text">
+          <p className="mt-1.5 text-[12px] font-medium text-warn">
             Дата не сегодняшняя, {formatDateLong(draft.date)}
           </p>
         )}

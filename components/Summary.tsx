@@ -41,6 +41,7 @@ import {
 import { Card, Money, Sparkline } from "./ui";
 import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
+import { SpendingLine } from "./SpendingLine";
 import { accountColor } from "@/lib/accounts";
 import { Account } from "@/lib/types";
 
@@ -69,6 +70,7 @@ type Reminder = {
 export function Summary({
   month,
   onSelectMonth,
+  onOpenOperations,
   onOpenDebts,
   onOpenCredits,
   onOpenSubscriptions,
@@ -78,6 +80,7 @@ export function Summary({
 }: {
   month: string;
   onSelectMonth?: (key: string) => void;
+  onOpenOperations?: () => void;
   onOpenDebts?: () => void;
   onOpenCredits?: () => void;
   onOpenSubscriptions?: () => void;
@@ -267,39 +270,47 @@ export function Summary({
           «не тот адрес»: другое устройство или установленная иконка показывали
           свои, чужие цифры. */}
       {!sync.url.trim() && (
-        <div className="rounded-block bg-amber-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+        <div className="rounded-block bg-warn-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
           Синхронизация не настроена, здесь только данные этого устройства.
           Вставьте ссылку хаба с токеном в «Настройки → Синхронизация».
         </div>
       )}
       {sync.url.trim() && syncState.status === "error" && (syncState.failures ?? 1) >= 2 && (
-        <div className="rounded-block bg-amber-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+        <div className="rounded-block bg-neg-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
           Не удалось синхронизироваться. {syncState.message}. Изменения сохранены
           на этом устройстве и уйдут в таблицу при следующей удачной попытке.
         </div>
       )}
       {!hasData && (
-        <div className="rounded-block bg-accent p-4 text-[14px] leading-relaxed text-on-accent md:col-span-2">
-          Привет! Здесь будет ваша сводка. Добавьте первую операцию во вкладке
-          «Добавить», и появятся балансы, статистика и графики.
+        <div className="card p-5 text-[14px] leading-relaxed md:col-span-2">
+          Привет! Здесь будет ваша сводка. Добавьте первую операцию кнопкой «+»
+          внизу, и появятся балансы, статистика и графики.
         </div>
       )}
-      {/* Реальная позиция. Фирменный блок ERG в режиме чертежа, белое по синему.
-          Минус не красим: при кредите он обычное состояние, а не авария. */}
-      <div className="overflow-hidden rounded-block bg-accent p-5 text-on-accent md:col-span-2">
-        <div className="label on-blue-2">Реальная позиция</div>
-        <div className="num mt-2 text-[40px] leading-none">
-          <Money value={position} colorNegative={false} />
+
+      {/* Главная карточка, как Monthly spending в Copilot */}
+      <SpendingLine state={state} month={month} today={today} onOpen={onOpenOperations} />
+
+      {/* Позиция и деньги на руках парой карточек */}
+      <div className="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
+        <div className="card p-4">
+          <div className="text-[13px] text-dim">Реальная позиция</div>
+          <div className={`num mt-1.5 text-[22px] leading-tight ${position < 0 ? "text-neg" : ""}`}>
+            {formatMoney(position)}
+          </div>
+          <div className="mt-1 text-[12px] text-dim">с кредитами и долгами</div>
         </div>
-        <div className="on-blue-2 mt-2 text-[13px]">
-          С учётом кредита и долгов
+        <div className="card p-4">
+          <div className="text-[13px] text-dim">На руках</div>
+          <div className="num mt-1.5 text-[22px] leading-tight">{formatMoney(onHand)}</div>
+          <div className="mt-1 text-[12px] text-dim">на счетах и переплата</div>
         </div>
       </div>
 
-      {/* Напоминания с действием: подписки, кредиты, долги, кредитки.
-          Одна карточка списком: срок янтарём, сегодня и просрочка плашкой. */}
+      {/* Напоминания с действием: подписки, кредиты, долги, кредитки. Карточкой
+          списком, как Transactions to review в Copilot */}
       {reminders.length > 0 && (
-        <div className="space-y-2 md:col-span-2">
+        <div className="space-y-3 md:col-span-2">
           {activeReminder && (
             <ReminderPaymentPanel
               // Ключ обязателен: без него при переходе к другому напоминанию
@@ -311,29 +322,20 @@ export function Summary({
               onSubmit={submitReminderPayment}
             />
           )}
-          <div className="label px-1 pt-1">Скоро платить</div>
-          <Card className="!p-0">
-            {reminders.map((r, i) => {
+          <div className="card pb-2">
+            <CardHeader title="Скоро платить" />
+            {reminders.map((r) => {
               const urgent = r.days <= 0;
+              const k = REMINDER_KIND[r.kind];
               return (
-                <div
-                  key={r.key}
-                  className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-line" : ""}`}
-                >
-                  <span
-                    aria-hidden
-                    className={`h-2 w-2 shrink-0 rounded-full ${urgent ? "bg-amber" : "bg-amber-pastel"}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={r.onOpen}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <div className="truncate text-[15px] font-semibold">
-                      {r.title}
-                    </div>
+                <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="cat-tile h-10 w-10 shrink-0 text-[19px]" style={{ ["--cat" as string]: k.color }}>
+                    {k.emoji}
+                  </span>
+                  <button type="button" onClick={r.onOpen} className="min-w-0 flex-1 text-left">
+                    <div className="truncate text-[15px] font-medium">{r.title}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-dim">
-                      <span className={urgent ? "badge badge-amber-strong" : "font-medium text-amber-text"}>
+                      <span className={urgent ? "badge badge-neg-strong" : "font-medium text-warn"}>
                         {relativeDayLabel(r.iso)}
                       </span>
                       <span className="tnum">· {r.amountLabel ?? formatMoney(r.amount)}</span>
@@ -349,31 +351,17 @@ export function Summary({
                 </div>
               );
             })}
-          </Card>
+          </div>
         </div>
       )}
 
-      {/* На руках + счета */}
-      <Card className="!p-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-          <span>
-            <span className="block font-display text-[17px] font-bold tracking-[-0.01em]">На руках</span>
-            <span className="block text-[12px] text-dim">
-              свои деньги на счетах и переплата по кредиткам
-            </span>
-          </span>
-          <span className="num shrink-0 text-[22px]">{formatMoney(onHand)}</span>
-        </div>
+      {/* Счета */}
+      <div className="card pb-2">
+        <CardHeader title="Счета" action={onOpenSettings ? { label: "Настроить", onClick: onOpenSettings } : undefined} />
         {regularAccounts.map((a) => (
-          <div
-            key={a.id}
-            className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[15px]"
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: accountColor(a.id) }}
-              />
+          <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-2 text-[15px]">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
               <span className="block min-w-0 truncate">{a.name}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
@@ -384,7 +372,7 @@ export function Summary({
                   onClick={() => onTransferFrom(a.id)}
                   aria-label={`Перевести с «${a.name}»`}
                   title="Перевести"
-                  className="btn-tint !min-h-0 h-9 w-9 text-[15px]"
+                  className="btn-tint !min-h-0 h-8 w-8 text-[14px]"
                 >
                   ⇄
                 </button>
@@ -393,7 +381,7 @@ export function Summary({
           </div>
         ))}
         {creditCardAccounts.length > 0 && (
-          <div className="border-t border-line px-4 pb-1 pt-3">
+          <div className="mx-5 mt-2 border-t border-line pt-3">
             <div className="label">Кредитки</div>
             <div className="mt-0.5 text-[12px] text-dim">
               траты меняют долг, в «На руках» входит только переплата
@@ -405,38 +393,31 @@ export function Summary({
           const overpay = creditCardOverpay(state, a.id);
           const limit = Math.max(0, a.creditLimit ?? 0);
           const cycle = creditCardCurrentCycle(state, a, today);
+          const needsPay = cycle ? creditCardCycleNeedsPayment(state, cycle, a.id, today) : false;
           const cycleNote = !cycle
             ? ""
             : cycle.paid
               ? `платёж к ${formatDateShort(cycle.due)} внесён, ${formatMoney(cycle.paidAmount)} ✓`
-              : creditCardCycleNeedsPayment(state, cycle, a.id, today)
+              : needsPay
                 ? cycle.due < today
                   ? `просрочен платёж к ${formatDateShort(cycle.due)}`
                   : `оплатить до ${formatDateShort(cycle.due)}`
                 : "";
           const available = creditCardAvailable(state, a.id);
           return (
-            <div
-              key={a.id}
-              className="flex items-center justify-between gap-3 px-4 py-3 text-[15px]"
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: accountColor(a.id) }}
-                />
+            <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[15px]">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
                 <span className="min-w-0">
                   <span className="block truncate">{a.name}</span>
                   <span className="block truncate text-[12px] text-dim">
-                    {overpay > 0
-                      ? `переплата ${formatMoney(overpay)}`
-                      : `долг ${formatMoney(debt)}`}
+                    {overpay > 0 ? `переплата ${formatMoney(overpay)}` : `долг ${formatMoney(debt)}`}
                     {limit > 0 ? ` · лимит ${formatMoney(limit)}` : ""}
                   </span>
                   {cycleNote && (
                     <span
                       className={`block truncate text-[12px] font-medium ${
-                        cycle?.paid ? "text-accent-text" : "text-amber-text"
+                        cycle?.paid ? "text-pos" : cycle && cycle.due < today ? "text-neg" : "text-warn"
                       }`}
                     >
                       {cycleNote}
@@ -445,149 +426,96 @@ export function Summary({
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="label block">
-                  {limit > 0 ? "Остаток" : "Баланс"}
-                </span>
-                <Money
-                  value={limit > 0 ? available : currentBalance(state, a.id)}
-                  className="tnum block font-medium"
-                />
+                <span className="label block">{limit > 0 ? "Остаток" : "Баланс"}</span>
+                <Money value={limit > 0 ? available : currentBalance(state, a.id)} className="tnum block font-medium" />
               </span>
             </div>
           );
         })}
         {reconcileDue.length > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-b-block border-t border-line bg-amber-soft px-4 py-3">
+          <div className="mx-3 mb-1 mt-2 flex items-center justify-between gap-3 rounded-card bg-warn-soft px-3 py-3">
             <span className="min-w-0 text-[13px] leading-snug text-ink">
               <span className="block font-semibold">Пора сверить с банком</span>
               <span className="block text-ink-2">
                 {reconcileDue
-                  .map((d) =>
-                    d.days === null
-                      ? `${d.account.name} ещё не сверен`
-                      : `${d.account.name} ${d.days} дн.`
-                  )
+                  .map((d) => (d.days === null ? `${d.account.name} ещё не сверен` : `${d.account.name} ${d.days} дн.`))
                   .join(" · ")}
               </span>
             </span>
             {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]"
-              >
+              <button type="button" onClick={onOpenSettings} className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]">
                 Сверить
               </button>
             )}
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Долги */}
       {hasDebts && (
-        <div>
-          <SectionTitle>Долги</SectionTitle>
-          <Card className="!p-0">
-            <button
-              type="button"
-              onClick={onOpenDebts}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-bg"
-            >
-              <span className="text-ink-2">Мне должны</span>
-              <span className={`tnum font-medium ${debts.owedToMe > 0 ? "text-accent-text" : ""}`}>
-                {formatMoney(debts.owedToMe)}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenDebts}
-              className="flex w-full items-center justify-between border-t border-line px-4 py-3 text-left text-[15px] active:bg-bg"
-            >
-              <span className="text-ink-2">Я должен</span>
-              <span className="tnum font-medium">
-                {formatMoney(debts.iOwe)}
-              </span>
-            </button>
-          </Card>
+        <div className="card pb-2">
+          <CardHeader title="Долги" action={onOpenDebts ? { label: "Все", onClick: onOpenDebts } : undefined} />
+          <div className="flex items-center justify-between px-5 py-2 text-[15px]">
+            <span className="text-ink-2">Мне должны</span>
+            <span className={`tnum font-medium ${debts.owedToMe > 0 ? "text-pos" : ""}`}>
+              {formatMoney(debts.owedToMe)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between px-5 py-2 text-[15px]">
+            <span className="text-ink-2">Я должен</span>
+            <span className={`tnum font-medium ${debts.iOwe > 0 ? "text-neg" : ""}`}>{formatMoney(debts.iOwe)}</span>
+          </div>
         </div>
       )}
 
-      {/* За месяц — расширенная статистика */}
-      <div className="md:col-span-2">
-        <SectionTitle>{monthLabel(month)}</SectionTitle>
-        <Card>
-          {/* Разница + норма сбережений */}
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <div className="text-[13px] text-dim">Разница за месяц</div>
-              <div className="num mt-1 text-[30px] leading-none">
-                <Money value={summary.diff} colorPositive showPlus />
-              </div>
+      {/* Итоги месяца: доход против расхода */}
+      <div className="card pb-4 md:col-span-2">
+        <CardHeader title={`Итоги, ${monthLabel(month).toLowerCase()}`} />
+        <div className="flex items-end justify-between gap-3 px-5">
+          <div>
+            <div className="text-[13px] text-dim">Разница за месяц</div>
+            <div className="num mt-1 text-[30px] leading-none">
+              <Money value={summary.diff} colorPositive showPlus />
             </div>
-            {summary.income > 0 && (
-              <div className="text-right">
-                <div className="text-[13px] text-dim">Норма сбережений</div>
-                <div
-                  className={`num mt-1 text-[22px] leading-none ${
-                    savingsRate >= 0 ? "text-accent-text" : "text-amber-text"
-                  }`}
-                >
-                  {savingsRate < 0 ? `\u2212${-savingsRate}` : savingsRate}%
-                </div>
-              </div>
-            )}
           </div>
-
-          {/* Пропорция доход / расход */}
-          {incomeExpenseTotal > 0 && (
-            <div className="mt-3.5 flex h-2 overflow-hidden rounded-full bg-bg">
-              <div
-                className="h-full bg-accent"
-                style={{ width: `${(summary.income / incomeExpenseTotal) * 100}%` }}
-              />
-              <div
-                className="h-full bg-amber"
-                style={{ width: `${(summary.expense / incomeExpenseTotal) * 100}%` }}
-              />
+          {summary.income > 0 && (
+            <div className="text-right">
+              <div className="text-[13px] text-dim">Норма сбережений</div>
+              <div className={`num mt-1 text-[22px] leading-none ${savingsRate >= 0 ? "text-pos" : "text-neg"}`}>
+                {savingsRate < 0 ? `−${-savingsRate}` : savingsRate}%
+              </div>
             </div>
           )}
-          <div className="mt-2 flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5">
-              <span className="tnum font-medium text-accent-text">
-                ↑ {formatMoney(summary.income)}
-              </span>
-              <DeltaBadge pct={incomeDeltaPct} goodUp />
-            </span>
-            <span className="flex items-center gap-1.5">
-              <DeltaBadge pct={expenseDeltaPct} goodUp={false} />
-              <span className="tnum font-medium text-amber-text">
-                ↓ {formatMoney(summary.expense)}
-              </span>
-            </span>
-          </div>
+        </div>
 
-          {/* Метрики */}
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3.5 text-center">
-            <Metric
-              label="Средний/день"
-              value={formatMoney(pace.avgDaily)}
-            />
-            <Metric
-              label={isCurrentMonth ? "Прогноз расхода" : "Расход"}
-              value={formatMoney(pace.projected)}
-              hint={
-                isCurrentMonth
-                  ? `${pace.daysElapsed} из ${pace.daysInMonth} дн.`
-                  : undefined
-              }
-            />
-            <Metric
-              label="Подписки/мес"
-              value={formatMoney(subsMonthly)}
-              onClick={onOpenSubscriptions}
-            />
+        {/* Пропорция доход / расход */}
+        {incomeExpenseTotal > 0 && (
+          <div className="mx-5 mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full">
+            <div className="h-full rounded-full bg-pos-fill" style={{ width: `${(summary.income / incomeExpenseTotal) * 100}%` }} />
+            <div className="h-full rounded-full bg-accent" style={{ width: `${(summary.expense / incomeExpenseTotal) * 100}%` }} />
           </div>
-        </Card>
+        )}
+        <div className="mt-2 flex items-center justify-between px-5 text-[13px]">
+          <span className="flex items-center gap-1.5">
+            <span className="tnum font-medium text-pos">+{formatMoney(summary.income)}</span>
+            <DeltaBadge pct={incomeDeltaPct} goodUp />
+          </span>
+          <span className="flex items-center gap-1.5">
+            <DeltaBadge pct={expenseDeltaPct} goodUp={false} />
+            <span className="tnum font-medium">−{formatMoney(summary.expense)}</span>
+          </span>
+        </div>
+
+        {/* Метрики */}
+        <div className="mx-3 mt-4 grid grid-cols-3 gap-2 text-center">
+          <Metric label="Средний/день" value={formatMoney(pace.avgDaily)} />
+          <Metric
+            label={isCurrentMonth ? "Прогноз расхода" : "Расход"}
+            value={formatMoney(pace.projected)}
+            hint={isCurrentMonth ? `${pace.daysElapsed} из ${pace.daysInMonth} дн.` : undefined}
+          />
+          <Metric label="Подписки/мес" value={formatMoney(subsMonthly)} onClick={onOpenSubscriptions} />
+        </div>
       </div>
 
       <PaymentCalendarSection
@@ -599,50 +527,79 @@ export function Summary({
         onOpenSubscriptions={onOpenSubscriptions}
       />
 
+      {/* Расходы по категориям (раскрываются по заметкам) */}
+      <div className="md:col-span-2">
+        <SpendingBreakdown state={state} month={month} onOpenNote={onOpenSearch} />
+      </div>
+
+      {/* Куда уходят деньги — топ мест по заметкам */}
+      {topNotes.length > 0 && (
+        <div className="card pb-2 md:col-span-2">
+          <CardHeader title="Куда уходят деньги" />
+          {topNotes.map((n, i) => (
+            <button
+              key={n.label}
+              type="button"
+              onClick={() => onOpenSearch?.(n.label)}
+              className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left text-[15px] active:bg-inset"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="w-6 shrink-0 font-mono text-[12px] text-accent-text">{String(i + 1).padStart(2, "0")}</span>
+                <span className="truncate">
+                  {n.label}
+                  <span className="text-[13px] text-dim"> · {n.count}×</span>
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums">{formatMoney(n.total)}</span>
+            </button>
+          ))}
+          <p className="px-5 pb-2 pt-1 text-[12px] text-dim">
+            По заметкам к операциям. Нажмите, чтобы увидеть все траты места.
+          </p>
+        </div>
+      )}
+
       {/* Обороты по счетам за месяц */}
       {accountFlows.length > 0 && (
-        <div>
-          <SectionTitle>Обороты по счетам</SectionTitle>
-          <Card className="!p-0">
-            {accountFlows.map(({ a, f }, i) => (
-              <div
-                key={a.id}
-                className={`px-4 py-3 ${
-                  i > 0 ? "border-t border-line" : ""
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3 text-[15px]">
-                  <span className="flex items-center gap-2.5">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: accountColor(a.id) }}
-                    />
-                    {a.name}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                    {f.income > 0 && (
-                      <span className="text-accent-text">
-                        +{formatMoney(f.income)}
-                      </span>
-                    )}
-                    {f.expense > 0 && (
-                      <span className="text-amber-text">
-                        −{formatMoney(f.expense)}
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="mt-2">
-                  <Sparkline
-                    values={accountTrend(state, a.id, month, 6).map((p) => p.net)}
-                  />
-                  <div className="mt-1 text-[11px] text-dim">
-                    чистый оборот за 6 мес.
-                  </div>
-                </div>
+        <div className="card pb-2">
+          <CardHeader title="Обороты по счетам" />
+          {accountFlows.map(({ a, f }) => (
+            <div key={a.id} className="px-5 py-2.5">
+              <div className="flex items-center justify-between gap-3 text-[15px]">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
+                  <span className="truncate">{a.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[14px] tabular-nums">
+                  {f.income > 0 && <span className="text-pos">+{formatMoney(f.income)}</span>}
+                  {f.expense > 0 && <span className="text-ink-2">−{formatMoney(f.expense)}</span>}
+                </span>
               </div>
-            ))}
-          </Card>
+              <div className="mt-2">
+                <Sparkline values={accountTrend(state, a.id, month, 6).map((p) => p.net)} />
+                <div className="mt-1 text-[11px] text-dim">чистый оборот за 6 мес.</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Кредиты */}
+      {credit.totalDue > 0 && (
+        <div className="card pb-2">
+          <CardHeader title="Кредиты" action={onOpenCredits ? { label: "Все", onClick: onOpenCredits } : undefined} />
+          <div className="flex items-center justify-between gap-3 px-5 py-2 text-[15px]">
+            <span className="text-ink-2">Ближайший платёж</span>
+            <span className="tnum text-right font-medium">
+              {credit.nextPaymentDate
+                ? `${formatDateShort(credit.nextPaymentDate)} · ${formatMoney(credit.nextPaymentAmount)}`
+                : "нет"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-5 py-2 text-[15px]">
+            <span className="text-ink-2">Осталось выплатить</span>
+            <span className="tnum font-medium">{formatMoney(credit.remaining)}</span>
+          </div>
         </div>
       )}
 
@@ -650,84 +607,37 @@ export function Summary({
       <div className="md:col-span-2">
         <MonthlyTrend state={state} month={month} onSelectMonth={onSelectMonth} />
       </div>
+    </div>
+  );
+}
 
-      {/* Расходы по категориям (раскрываются по заметкам) */}
-      <div className="md:col-span-2">
-        <SpendingBreakdown
-          state={state}
-          month={month}
-          onOpenNote={onOpenSearch}
-        />
-      </div>
-
-      {/* Куда уходят деньги — топ мест по заметкам */}
-      {topNotes.length > 0 && (
-        <div className="md:col-span-2">
-          <SectionTitle>Куда уходят деньги</SectionTitle>
-          <Card className="!p-0">
-            {topNotes.map((n, i) => (
-              <button
-                key={n.label}
-                type="button"
-                onClick={() => onOpenSearch?.(n.label)}
-                className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] active:bg-bg ${
-                  i > 0 ? "border-t border-line" : ""
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="w-6 shrink-0 font-mono text-[12px] text-accent-text">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span className="truncate">
-                    {n.label}
-                    <span className="text-[13px] text-dim"> · {n.count}×</span>
-                  </span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">
-                  {formatMoney(n.total)}
-                </span>
-              </button>
-            ))}
-          </Card>
-          <p className="mt-1.5 px-1 text-[13px] text-dim">
-            По заметкам к операциям. Нажмите, чтобы увидеть все траты места.
-          </p>
-        </div>
-      )}
-
-      {/* Кредиты */}
-      {credit.totalDue > 0 && (
-        <div>
-          <SectionTitle>Кредиты</SectionTitle>
-          <Card className="!p-0">
-            <button
-              type="button"
-              onClick={onOpenCredits}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-[15px] active:bg-bg"
-            >
-              <span className="text-ink-2">Ближайший платёж</span>
-              <span className="tnum font-medium">
-                {credit.nextPaymentDate
-                  ? `${formatDateLong(credit.nextPaymentDate)} · ${formatMoney(
-                      credit.nextPaymentAmount
-                    )}`
-                  : "нет"}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenCredits}
-              className="flex w-full items-center justify-between border-t border-line px-4 py-3 text-left text-[15px] active:bg-bg"
-            >
-              <span className="text-ink-2">Осталось выплатить</span>
-              <span className="tnum font-medium">{formatMoney(credit.remaining)}</span>
-            </button>
-          </Card>
-        </div>
+// Заголовок карточки, как у Copilot: «Transactions to review   View all ›»
+function CardHeader({
+  title,
+  action,
+}: {
+  title: string;
+  action?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+      <span className="text-[15px] font-semibold">{title}</span>
+      {action && (
+        <button type="button" onClick={action.onClick} className="text-[15px] font-medium text-dim">
+          {action.label} ›
+        </button>
       )}
     </div>
   );
 }
+
+// Эмодзи и цвет плитки у напоминаний, из палитры категорий Copilot
+const REMINDER_KIND: Record<ReminderKind, { emoji: string; color: string }> = {
+  subscription: { emoji: "📱", color: "#32AFD1" },
+  credit: { emoji: "🏦", color: "#E1B321" },
+  debt: { emoji: "🤝", color: "#F57171" },
+  credit_card: { emoji: "💳", color: "#00ACFE" },
+};
 
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -765,19 +675,16 @@ function paymentKindLabel(kind: PaymentCalendarItem["kind"]): string {
   return "Регулярно";
 }
 
-// Виды платежей в палитре ERG: подписка синим, кредитка янтарём, кредит и
-// долг нейтральными (их различает подпись). Два тона и нейтральный, без радуги.
-function paymentKindClass(kind: PaymentCalendarItem["kind"]): string {
-  if (kind === "subscription") return "badge badge-blue";
-  if (kind === "credit_card") return "badge badge-amber";
-  return "badge badge-neutral";
-}
-
-function paymentKindDotClass(kind: PaymentCalendarItem["kind"]): string {
-  if (kind === "subscription") return "bg-accent";
-  if (kind === "credit_card") return "bg-amber";
-  if (kind === "credit") return "bg-ink-2";
-  return "bg-dim";
+// Виды платежей метками категорий Copilot: эмодзи и свой цвет у каждого вида
+const PAYMENT_KIND: Record<PaymentCalendarItem["kind"], { emoji: string; color: string }> = {
+  subscription: { emoji: "📱", color: "#32AFD1" },
+  credit: { emoji: "🏦", color: "#E1B321" },
+  debt: { emoji: "🤝", color: "#F57171" },
+  credit_card: { emoji: "💳", color: "#00ACFE" },
+  recurring: { emoji: "🔁", color: "#8E9BB4" },
+};
+function paymentKindStyle(kind: PaymentCalendarItem["kind"]) {
+  return PAYMENT_KIND[kind] ?? PAYMENT_KIND.recurring;
 }
 
 function paymentAmountText(item: PaymentCalendarItem): string {
@@ -847,9 +754,9 @@ function PaymentCalendarSection({
 
   return (
     <div className="md:col-span-2">
-      <SectionTitle>Календарь оплат</SectionTitle>
-      <Card className="!p-0 overflow-visible">
-        <div className="flex items-start justify-between gap-3 px-4 py-3.5">
+      <div className="card overflow-visible">
+        <div className="px-5 pt-4 text-[15px] font-semibold">Календарь оплат</div>
+        <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div>
             <div className="text-[13px] text-dim">
               {monthLabel(month)} · фиксировано к оплате
@@ -862,7 +769,7 @@ function PaymentCalendarSection({
                   : "0 ₽"}
             </div>
             {carriedSum > 0 && (
-              <div className="mt-1.5 text-[12px] font-medium text-amber-text">
+              <div className="mt-1.5 text-[12px] font-medium text-neg">
                 в т.ч. просрочено с прошлых месяцев {formatMoney(carriedSum)}
               </div>
             )}
@@ -872,14 +779,14 @@ function PaymentCalendarSection({
               ? `${unpaidCount} к оплате`
               : "Все оплаты закрыты"}
             {manualCount > 0 && (
-              <div className="mt-0.5 font-medium text-amber-text">
+              <div className="mt-0.5 font-medium text-warn">
                 {manualCount} с ручной суммой
               </div>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 border-t border-line px-3 pb-1 pt-2 text-center">
+        <div className="grid grid-cols-7 gap-1 px-3 pb-1 pt-1 text-center">
           {WEEKDAYS.map((day) => (
             <div key={day} className="label py-2 !tracking-[0.08em]">
               {day}
@@ -931,14 +838,14 @@ function PaymentCalendarSection({
                     ? paymentTooltipTitle(dayItems, today)
                     : undefined
                 }
-                className={`group relative min-h-[64px] rounded-control p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft ${
+                className={`group relative min-h-[64px] rounded-card p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft ${
                   isOverdue
-                    ? "bg-amber-pastel"
-                    : isToday
-                      ? "bg-accent-soft"
-                      : dayItems.length > 0
-                        ? "bg-amber-soft"
-                        : "bg-bg"
+                    ? "bg-neg-soft"
+                    : allPaid
+                      ? "bg-pos-soft"
+                      : isToday
+                        ? "bg-accent-soft"
+                        : "bg-inset"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -956,17 +863,17 @@ function PaymentCalendarSection({
                   )}
                 </div>
                 {fixedSum > 0 && (
-                  <div className={`mt-2 text-[11px] font-bold leading-none tabular-nums ${isOverdue ? "text-amber-text" : "text-ink"}`}>
+                  <div className={`mt-2 text-[11px] font-bold leading-none tabular-nums ${isOverdue ? "text-neg" : "text-ink"}`}>
                     {compactMoney(fixedSum)}
                   </div>
                 )}
                 {fixedSum <= 0 && hasManual && (
-                  <div className="mt-2 text-[10px] font-semibold leading-none text-amber-text">
+                  <div className="mt-2 text-[10px] font-semibold leading-none text-warn">
                     вручн.
                   </div>
                 )}
                 {allPaid && (
-                  <div className="mt-2 text-[10px] font-semibold leading-none text-accent-text">
+                  <div className="mt-2 text-[10px] font-semibold leading-none text-pos">
                     оплач.
                   </div>
                 )}
@@ -975,9 +882,8 @@ function PaymentCalendarSection({
                     {dayItems.slice(0, 4).map((item) => (
                       <span
                         key={item.key}
-                        className={`h-1.5 flex-1 rounded-full ${paymentKindDotClass(
-                          item.kind
-                        )} ${item.paid ? "opacity-35" : ""}`}
+                        className={`h-1.5 flex-1 rounded-full ${item.paid ? "opacity-35" : ""}`}
+                        style={{ backgroundColor: paymentKindStyle(item.kind).color }}
                       />
                     ))}
                   </div>
@@ -995,9 +901,8 @@ function PaymentCalendarSection({
                           <div className="flex items-start justify-between gap-2">
                             <span className="flex min-w-0 items-center gap-1.5">
                               <span
-                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${paymentKindDotClass(
-                                  item.kind
-                                )} ${item.paid ? "opacity-35" : ""}`}
+                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${item.paid ? "opacity-35" : ""}`}
+                                style={{ backgroundColor: paymentKindStyle(item.kind).color }}
                               />
                               <span className="min-w-0 text-[13px] font-medium leading-snug">
                                 {item.title}
@@ -1006,7 +911,7 @@ function PaymentCalendarSection({
                             <span
                               className={`shrink-0 text-[12px] font-semibold tabular-nums ${
                                 item.manualAmount
-                                  ? "text-amber-text"
+                                  ? "text-warn"
                                   : item.paid
                                     ? "text-dim"
                                     : "text-ink"
@@ -1030,11 +935,11 @@ function PaymentCalendarSection({
         </div>
 
         {items.length === 0 ? (
-          <div className="px-4 py-4 text-center text-[14px] text-dim">
+          <div className="px-5 py-4 text-center text-[14px] text-dim">
             На этот месяц оплат не запланировано.
           </div>
         ) : (
-          <div className="border-t border-line">
+          <div className="pb-2 pt-1">
             {items.map((item, index) => {
               const opener = openByKind(item.kind);
               const overdue = !item.paid && item.date < today;
@@ -1044,9 +949,10 @@ function PaymentCalendarSection({
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className={`shrink-0 ${paymentKindClass(item.kind)}`}
+                        className="cat-tag shrink-0"
+                        style={{ ["--cat" as string]: paymentKindStyle(item.kind).color }}
                       >
-                        {paymentKindLabel(item.kind)}
+                        {paymentKindStyle(item.kind).emoji} {paymentKindLabel(item.kind)}
                       </span>
                       <span className="truncate text-[15px] font-medium">
                         {item.title}
@@ -1062,24 +968,24 @@ function PaymentCalendarSection({
                     className={`shrink-0 text-right text-[15px] font-semibold tabular-nums ${
                       item.paid
                         ? "text-dim"
-                        : overdue || item.manualAmount
-                          ? "text-amber-text"
-                          : ""
+                        : overdue
+                          ? "text-neg"
+                          : item.manualAmount
+                            ? "text-warn"
+                            : ""
                     }`}
                   >
                     {amountText}
                   </span>
                 </>
               );
-              const className = `flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${
-                index > 0 ? "border-t border-line" : ""
-              }`;
+              const className = "flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left";
               return opener ? (
                 <button
                   key={item.key}
                   type="button"
                   onClick={opener}
-                  className={`${className} active:bg-bg`}
+                  className={`${className} active:bg-inset`}
                 >
                   {content}
                 </button>
@@ -1091,7 +997,7 @@ function PaymentCalendarSection({
             })}
           </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
@@ -1115,11 +1021,11 @@ function Metric({
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className="text-center active:opacity-60">
+    <button type="button" onClick={onClick} className="rounded-card bg-inset px-2 py-3 text-center active:opacity-70">
       {inner}
     </button>
   ) : (
-    <div className="text-center">{inner}</div>
+    <div className="rounded-card bg-inset px-2 py-3 text-center">{inner}</div>
   );
 }
 
@@ -1323,7 +1229,7 @@ function DeltaBadge({
   const good = up === goodUp;
   return (
     <span
-      className={`text-[12px] font-medium ${good ? "text-accent-text" : "text-amber-text"}`}
+      className={`text-[12px] font-medium ${good ? "text-pos" : "text-neg"}`}
     >
       {up ? "▲" : "▼"}
       {Math.abs(pct)}%
@@ -1331,10 +1237,3 @@ function DeltaBadge({
   );
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="label mb-2 px-1">
-      {children}
-    </div>
-  );
-}

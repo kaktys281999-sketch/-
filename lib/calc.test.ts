@@ -27,6 +27,7 @@ import {
   subscriptionsDue,
   suggestSubscriptions,
   expensePace,
+  cumulativeSpending,
   categoryBudget,
   notesBreakdown,
   categoryNotesBreakdown,
@@ -1425,6 +1426,30 @@ eq(ensureAlfaAccounts([{ id: "m", name: "Альфа банк", baseBalance: 0 }]
   eq(findRecentDuplicate([t1], { ...same, toAccountId: "yandex" }, now), undefined, "другой получатель — не дубль");
   eq(findRecentDuplicate([{ ...t1, deleted: true }], same, now), undefined, "удалённая запись не мешает");
   eq(findRecentDuplicate([t1], { ...same, note: " " }, now)?.id, "t1", "пробел в заметке не делает запись другой");
+}
+
+// ---- Линия трат месяца ----
+{
+  const st = state({
+    operations: [
+      op({ amount: 100, date: "2026-10-01" }),
+      op({ amount: 50, date: "2026-10-03", type: "expense_work", category: "Profi" }),
+      op({ amount: 25.5, date: "2026-10-03" }),
+      op({ amount: 999, date: "2026-10-02", type: "income", category: "Разовые сделки" }),
+      op({ amount: 70, date: "2026-10-02", deleted: true }),
+      op({ amount: 40, date: "2026-10-20" }),
+      op({ amount: 300, date: "2026-09-30" }),
+    ],
+  });
+  const oct = cumulativeSpending(st, "2026-10", "2026-10-04");
+  eq(oct.length, 31, "в октябре 31 день");
+  eq(oct.slice(0, 5), [100, 100, 175.5, 175.5, null],
+    "копится по дням, доход и удалённое не считаются, после сегодня линии нет");
+  eq(oct.slice(19).every((v) => v === null), true, "запись из будущего дня в линию не попадает");
+  const sep = cumulativeSpending(st, "2026-09", "2026-10-04");
+  eq([sep.length, sep[28], sep[29]], [30, 0, 300], "прошлый месяц целиком, итог в последний день");
+  eq(cumulativeSpending(st, "2026-11", "2026-10-04").every((v) => v === null), true,
+    "будущий месяц без данных");
 }
 
 // ---- Ответы хаба: отказ больше не выдаётся за успех ----

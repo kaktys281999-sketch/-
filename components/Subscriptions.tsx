@@ -175,7 +175,7 @@ function SubsContent({
         </Card>
         <Card className="!px-3">
           <div className="text-[13px] text-dim">Оплачено</div>
-          <div className="num mt-1 text-[17px] leading-tight text-accent-text">
+          <div className="num mt-1 text-[17px] leading-tight text-pos">
             {formatMoney(spent)}
           </div>
         </Card>
@@ -262,7 +262,7 @@ function SubsContent({
                 {!s.active ? (
                   <span className="shrink-0 text-[13px] text-dim">выключена</span>
                 ) : s.paid ? (
-                  <span className="badge badge-blue shrink-0">
+                  <span className="badge badge-pos shrink-0">
                     оплачено ✓
                   </span>
                 ) : (
@@ -589,7 +589,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               {monthLabel(month)} · оплата
             </span>
             {paid && (
-              <span className="text-[13px] font-medium text-accent-text">
+              <span className="text-[13px] font-medium text-pos">
                 оплачено
               </span>
             )}

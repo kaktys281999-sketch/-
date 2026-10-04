@@ -77,13 +77,13 @@ export function Debts() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <div className="text-[13px] text-dim">Мне должны</div>
-          <div className={`num mt-1 text-[22px] ${summary.owedToMe > 0 ? "text-accent-text" : ""}`}>
+          <div className={`num mt-1 text-[22px] ${summary.owedToMe > 0 ? "text-pos" : ""}`}>
             {formatMoney(summary.owedToMe)}
           </div>
         </Card>
         <Card>
           <div className="text-[13px] text-dim">Я должен</div>
-          <div className="num mt-1 text-[22px]">
+          <div className={`num mt-1 text-[22px] ${summary.iOwe > 0 ? "text-neg" : ""}`}>
             {formatMoney(summary.iOwe)}
           </div>
         </Card>
@@ -219,9 +219,9 @@ function DebtGroup({
                       <span
                         className={`badge ${
                           urgent
-                            ? "badge-amber-strong"
+                            ? "badge-neg-strong"
                             : soon
-                            ? "badge-amber"
+                            ? "badge-warn"
                             : "badge-neutral"
                         }`}
                       >
@@ -490,7 +490,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
         <div className="text-[15px] font-semibold">{debt.person || "Без имени"}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {settled ? (
-            <span className="text-accent-text">Погашен</span>
+            <span className="text-pos">Погашен</span>
           ) : (
             <>{formatMoney(out)}</>
           )}
@@ -613,7 +613,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
                     {formatDateShort(p.date)} · {accountName(p.accountId)}
                   </span>
                   <span className="flex items-center gap-3">
-                    <span className="font-medium text-accent-text">
+                    <span className="font-medium text-pos">
                       +{formatMoney(p.amount)}
                     </span>
                     <button

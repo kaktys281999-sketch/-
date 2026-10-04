@@ -347,7 +347,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                       className={`text-[13px] ${
                         creditCardAvailable(state, a.id) >= 0
                           ? "text-dim"
-                          : "font-medium text-amber-text"
+                          : "font-medium text-neg"
                       }`}
                     >
                       доступно {formatMoney(creditCardAvailable(state, a.id))}
@@ -580,11 +580,11 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  ok: "text-accent-text",
+  ok: "text-pos",
   error: "text-error",
   syncing: "text-dim",
   idle: "text-dim",
-  offline: "text-amber-text",
+  offline: "text-warn",
 };
 
 const THEME_OPTIONS: { id: Theme; label: string }[] = [
@@ -647,7 +647,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
           одинаково на телефоне и на компьютере.
         </p>
         {!sync.url.trim() && (
-          <p className="mb-3 rounded-control bg-amber-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <p className="mb-3 rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
             Синхронизация не настроена, данные есть только на этом устройстве.
             Вставьте ссылку хаба вместе с токеном (…/exec?token=…) и нажмите
             «Синхронизировать сейчас».

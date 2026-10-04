@@ -3,7 +3,6 @@
 import { AppState } from "@/lib/types";
 import { monthSummary } from "@/lib/store";
 import { shiftMonth, monthShortLabel, formatMoney } from "@/lib/format";
-import { Card } from "./ui";
 
 // Динамика доход/расход за последние 6 месяцев (заканчивая выбранным)
 export function MonthlyTrend({
@@ -20,23 +19,20 @@ export function MonthlyTrend({
   const max = Math.max(1, ...data.map((d) => Math.max(d.income, d.expense)));
 
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="label">
-          Динамика по месяцам
-        </span>
+    <div className="card px-5 pb-4 pt-4">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-[15px] font-semibold">Динамика по месяцам</span>
         <div className="flex items-center gap-3 text-[12px] text-dim">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" />
+            <span className="h-2 w-2 rounded-full bg-pos-fill" />
             Доход
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-amber" />
+            <span className="h-2 w-2 rounded-full bg-accent" />
             Расход
           </span>
         </div>
       </div>
-      <Card>
       <div className="flex items-end justify-between gap-1.5">
         {data.map((d) => {
           const active = d.key === month;
@@ -48,8 +44,8 @@ export function MonthlyTrend({
               className="group flex flex-1 flex-col items-center gap-1.5"
             >
               <div className="flex h-24 items-end gap-[3px]">
-                <Bar value={d.income} max={max} className="bg-accent" />
-                <Bar value={d.expense} max={max} className="bg-amber" />
+                <Bar value={d.income} max={max} className="bg-pos-fill" />
+                <Bar value={d.expense} max={max} className="bg-accent" />
               </div>
               <span
                 className={`text-[11px] font-medium ${
@@ -64,7 +60,6 @@ export function MonthlyTrend({
           );
         })}
       </div>
-      </Card>
     </div>
   );
 }
