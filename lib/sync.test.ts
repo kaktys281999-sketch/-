@@ -2,6 +2,7 @@
 // Хаб настоящий (apps-script/Code.gs) в Node, общение по HTTP теми же pull и push,
 // что в приложении. Живой хаб не трогается.
 import { AppState, Operation } from "./types";
+import { TYPES } from "./categories";
 import { pull, push, toPayload, fromPayload, mergeStates, HubConflictError } from "./sync";
 import { startHub, createHub } from "../scripts/mock-hub.mjs";
 
@@ -85,6 +86,14 @@ async function main() {
     const res = broken.post(toPayload(device([op("x")])));
     eq([res.ok, res.hubRev, typeof res.warning], [true, 1, "string"], "сбой листа не превращает сохранённое в отказ");
     eq(ids(broken.stored().state), ["x"], "данные при сбое листа сохранены");
+  }
+
+  // ---- Лист «Операции» подписывает типы так же, как приложение ----
+  {
+    const hub = createHub();
+    hub.post(toPayload(device(TYPES.map((t, i) => op(`l${i}`, { type: t.type, date: `2026-10-0${i + 1}` })))));
+    const [, ...rows] = hub.stored().readable;
+    eq(rows.map((r: unknown[]) => r[1]), TYPES.map((t) => t.label), "типы в копии для глаз подписаны как в приложении");
   }
 
   // ---- Два телефона по HTTP: оба прочитали одну версию, пишут по очереди ----

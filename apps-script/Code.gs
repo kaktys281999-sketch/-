@@ -24,10 +24,11 @@ var STATE_FILENAME = "money-tracker-state.json";
 var REV_FIELD = "hubRev";             // версия документа, её ставит только хаб
 var BASE_FIELD = "baseRev";           // версия, на которой устройство собрало отправку
 
+// Подписи типов те же, что в приложении (lib/categories.ts), сверяет lib/sync.test.ts
 var TYPE_LABELS = {
   income: "Доход",
-  expense_personal: "Расход — личное",
-  expense_work: "Расход — рабочее",
+  expense_personal: "Личный расход",
+  expense_work: "Рабочий расход",
   credit_loan: "Кредиты и займы",
   transfer: "Перевод",
 };
