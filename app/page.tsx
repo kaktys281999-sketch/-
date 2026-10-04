@@ -96,7 +96,12 @@ export default function Home() {
       <header className="bar sticky top-0 z-20">
         <div className="mx-auto max-w-5xl px-4 pt-[max(12px,env(safe-area-inset-top))] md:px-6">
           <div className="flex h-9 items-center justify-between">
-            <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Финансы</span>
+            <span className="flex items-center gap-2">
+              {/* Знак приложения, куб F I N (scripts/fin-mark.py). Файлом, не рисуем в разметке */}
+              <img src="/mark.svg" alt="" width={24} height={24} className="mark-light h-6 w-6" />
+              <img src="/mark-dark.svg" alt="" width={24} height={24} className="mark-dark h-6 w-6" />
+              <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Финансы</span>
+            </span>
             <SyncBadge />
           </div>
           <nav

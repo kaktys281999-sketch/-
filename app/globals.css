@@ -312,6 +312,17 @@ textarea::placeholder {
     color: #597caa;
   }
 
+  /* Знак в шапке: файл под светлую и под тёмную тему */
+  .mark-dark {
+    display: none;
+  }
+  [data-theme="dark"] .mark-dark {
+    display: inline-block;
+  }
+  [data-theme="dark"] .mark-light {
+    display: none;
+  }
+
   /* Ошибка ввода и разрушительное действие. Стоит последним в слое:
      перекрывает цвет кнопок вроде btn-quiet */
   .text-error {
