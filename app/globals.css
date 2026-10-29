@@ -2,9 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
-}
+/* Компоненты в облике Copilot Money на бренде ERG. Значения только из
+   app/fin-theme.css (цвет, форма, движение) и app/erg-tokens.css (шрифты),
+   здесь их нет. Замер референса в docs/РАЗБОР-COPILOT.md. */
 
 html,
 body {
@@ -12,13 +12,381 @@ body {
 }
 
 body {
-  @apply bg-slate-100 text-slate-900 antialiased;
+  background: var(--fin-bg);
+  color: var(--fin-ink);
+  font-family: var(--t);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Удобный ввод на телефоне — без зума на iOS */
+/* Удобный ввод на телефоне, без зума на iOS */
 input,
 select,
 textarea {
   font-size: 16px;
+}
+
+/* Убираем стрелочки-спиннеры у числовых полей */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fin-dim);
+}
+
+@layer components {
+  /* Карточка Copilot: градиент тёмно-синего без рамки, в светлой теме белая с
+     мягкой тенью. Радиус 24 */
+  .card {
+    background-color: var(--fin-card);
+    background-image: var(--fin-card-img);
+    box-shadow: var(--fin-card-shadow);
+    border-radius: var(--fin-r-card);
+  }
+
+  /* Шапка поверх содержимого: подложка страницы с прозрачностью и размытием */
+  .bar {
+    background: color-mix(in srgb, var(--fin-bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  /* Подпись раздела. Моноширинный капс ERG, на месте капса Copilot «TO REVIEW» */
+  .label {
+    font-family: var(--m);
+    font-size: 11px;
+    line-height: 1.4;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--fin-dim);
+  }
+
+  /* Крупное число. Golos, плотная разрядка, цифры одной ширины */
+  .num {
+    font-family: var(--d);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Кнопки. Главная синяя со «стеклом» Copilot (внутренние блики их кнопки
+     Get started, шесть слоёв), остальные пилюлями */
+  .btn-primary,
+  .btn-tint,
+  .btn-ghost,
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    font-weight: 600;
+    transition:
+      opacity var(--fin-dur) var(--fin-ease),
+      transform 0.08s ease;
+  }
+  .btn-primary {
+    border-radius: var(--fin-r-button);
+    background: var(--fin-accent);
+    color: var(--fin-on-accent);
+    box-shadow:
+      inset 0 24px 64px -12px rgba(255, 255, 255, 0.16),
+      inset 0 -24px 40px -12px rgba(0, 0, 0, 0.16),
+      inset 0 0.64px 1.15px -0.5px rgba(255, 255, 255, 0.16),
+      inset 0 1.93px 3.48px -1px rgba(255, 255, 255, 0.17),
+      inset 0 5.1px 9.2px -1.5px rgba(255, 255, 255, 0.19),
+      inset 0 16px 28.8px -2px rgba(255, 255, 255, 0.24);
+  }
+  .btn-primary:active {
+    opacity: 0.9;
+  }
+  .btn-tint {
+    border-radius: 999px;
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
+  }
+  .btn-ghost {
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fin-accent-text);
+  }
+  .btn-ghost:active {
+    background: var(--fin-accent-soft);
+  }
+  /* Нейтральная второстепенная: «Отмена», «Закрыть» */
+  .btn-quiet {
+    border-radius: var(--fin-r-button);
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
+  }
+  .btn-primary:disabled,
+  .btn-tint:disabled,
+  .btn-quiet:disabled {
+    background: var(--fin-inset);
+    color: var(--fin-dim);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  /* Выбор из нескольких: тип, категория, счёт. Пилюли, выбранная синим тоном */
+  .chip {
+    border-radius: 999px;
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
+  }
+  .chip-on {
+    border-radius: 999px;
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
+    font-weight: 600;
+  }
+
+  /* Вкладки разделов сверху, как в мобильном Copilot: активная на подложке */
+  .tab {
+    border-radius: 999px;
+    color: var(--fin-dim);
+    white-space: nowrap;
+    transition: color var(--fin-dur) var(--fin-ease);
+  }
+  .tab-on {
+    border-radius: 999px;
+    background: var(--fin-inset);
+    color: var(--fin-ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Поле ввода. Подложка строки, фокус кольцом акцента */
+  .field {
+    background: var(--fin-inset);
+    color: var(--fin-ink);
+    border: 1px solid transparent;
+    border-radius: var(--fin-r-row);
+    outline: none;
+  }
+  .field:focus {
+    border-color: var(--fin-accent);
+    box-shadow: 0 0 0 3px var(--fin-accent-soft);
+  }
+
+  /* Бейджи и метки */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 8px;
+    border-radius: var(--fin-r-tag);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .badge-blue {
+    background: var(--fin-accent-soft);
+    color: var(--fin-accent-soft-text);
+  }
+  .badge-pos {
+    background: var(--fin-pos-soft);
+    color: var(--fin-pos);
+  }
+  .badge-neg {
+    background: var(--fin-neg-soft);
+    color: var(--fin-neg);
+  }
+  .badge-warn {
+    background: var(--fin-warn-soft);
+    color: var(--fin-warn);
+  }
+  /* сегодня и просрочка: сплошная заливка */
+  .badge-neg-strong {
+    background: var(--fin-neg-fill);
+    color: #ffffff;
+  }
+  .badge-neutral {
+    background: var(--fin-inset);
+    color: var(--fin-ink-2);
+  }
+
+  /* Метка в конце линии трат, Copilot «$125 under»: заливка, тёмный текст,
+     радиус 8, отступы 3 9 3 7, 14px вес 650 разрядка −0.28px */
+  .tag-under,
+  .tag-over {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px 3px 7px;
+    border-radius: var(--fin-r-tag);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .tag-under {
+    background: var(--fin-pos-fill);
+    color: var(--fin-on-fill);
+  }
+  .tag-over {
+    background: var(--fin-neg-fill);
+    color: #ffffff;
+  }
+
+  /* Категория. Цвет задаётся переменной --cat на элементе (lib/categoryStyle.ts):
+     текст цветом категории, подложка её же тоном. В светлой теме текст темнее */
+  .cat-text {
+    color: var(--cat);
+  }
+  [data-theme="light"] .cat-text {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+  .cat-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fin-r-row);
+    background: color-mix(in srgb, var(--cat) 18%, transparent);
+  }
+  .cat-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: var(--fin-r-tag);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 15%, transparent);
+  }
+  [data-theme="light"] .cat-tag {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+
+  /* Выбранная категория в форме своим цветом, как метка категории */
+  .chip-cat-on {
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 20%, transparent);
+  }
+  [data-theme="light"] .chip-cat-on {
+    color: color-mix(in srgb, var(--cat) 72%, #000000);
+  }
+
+  /* Кнопка «+» новой операции. Круглая, синее «стекло» как у главной кнопки */
+  .fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 999px;
+    background: var(--fin-accent);
+    color: var(--fin-on-accent);
+    box-shadow:
+      inset 0 24px 64px -12px rgba(255, 255, 255, 0.16),
+      inset 0 -24px 40px -12px rgba(0, 0, 0, 0.16),
+      inset 0 1.93px 3.48px -1px rgba(255, 255, 255, 0.17),
+      inset 0 16px 28.8px -2px rgba(255, 255, 255, 0.24),
+      0 10px 30px -8px rgba(37, 99, 235, 0.55);
+  }
+
+  /* Всплывающее сообщение. Тёмная плашка в обеих темах */
+  .toast {
+    background: #0b1d38;
+    color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+  }
+  .toast-action {
+    color: var(--erg-blue-bright);
+  }
+  .toast-close {
+    color: #597caa;
+  }
+
+  /* Знак в шапке: файл под светлую и под тёмную тему */
+  .mark-dark {
+    display: none;
+  }
+  [data-theme="dark"] .mark-dark {
+    display: inline-block;
+  }
+  [data-theme="dark"] .mark-light {
+    display: none;
+  }
+
+  /* Ошибка ввода и разрушительное действие. Стоит последним в слое:
+     перекрывает цвет кнопок вроде btn-quiet */
+  .text-error {
+    color: var(--fin-neg);
+  }
+}
+
+@layer utilities {
+  .animate-fadein {
+    animation: fadein var(--fin-dur) var(--fin-ease) both;
+  }
+  .animate-sheet {
+    animation: sheet-in var(--fin-dur) var(--fin-ease) both;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Нажатие. Только transform */
+button {
+  transition: transform 0.08s ease;
+}
+button:active {
+  transform: scale(0.98);
+}
+
+/* Правило motion_reduced */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadein,
+  .animate-sheet {
+    animation: none;
+  }
+  button,
+  button:active {
+    transition: none;
+    transform: none;
+  }
 }

@@ -1,0 +1,85 @@
+"use client";
+
+import { AppState } from "@/lib/types";
+import { monthSummary } from "@/lib/store";
+import { shiftMonth, monthShortLabel, formatMoney } from "@/lib/format";
+
+// Динамика доход/расход за последние 6 месяцев (заканчивая выбранным)
+export function MonthlyTrend({
+  state,
+  month,
+  onSelectMonth,
+}: {
+  state: AppState;
+  month: string;
+  onSelectMonth?: (key: string) => void;
+}) {
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
+  const data = months.map((m) => ({ key: m, ...monthSummary(state, m) }));
+  const max = Math.max(1, ...data.map((d) => Math.max(d.income, d.expense)));
+
+  return (
+    <div className="card px-5 pb-4 pt-4">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-[15px] font-semibold">Динамика по месяцам</span>
+        <div className="flex items-center gap-3 text-[12px] text-dim">
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-pos-fill" />
+            Доход
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-accent" />
+            Расход
+          </span>
+        </div>
+      </div>
+      <div className="flex items-end justify-between gap-1.5">
+        {data.map((d) => {
+          const active = d.key === month;
+          return (
+            <button
+              key={d.key}
+              type="button"
+              onClick={() => onSelectMonth?.(d.key)}
+              className="group flex flex-1 flex-col items-center gap-1.5"
+            >
+              <div className="flex h-24 items-end gap-[3px]">
+                <Bar value={d.income} max={max} className="bg-pos-fill" />
+                <Bar value={d.expense} max={max} className="bg-accent" />
+              </div>
+              <span
+                className={`text-[11px] font-medium ${
+                  active
+                    ? "text-accent-text"
+                    : "text-dim"
+                }`}
+              >
+                {monthShortLabel(d.key)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Bar({
+  value,
+  max,
+  className,
+}: {
+  value: number;
+  max: number;
+  className: string;
+}) {
+  // минимальная видимая высота для ненулевых значений
+  const pct = value > 0 ? Math.max(6, (value / max) * 100) : 0;
+  return (
+    <div
+      title={formatMoney(value)}
+      className={`w-2.5 rounded-t-[3px] ${className}`}
+      style={{ height: `${pct}%` }}
+    />
+  );
+}
