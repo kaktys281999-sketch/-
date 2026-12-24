@@ -281,14 +281,17 @@ textarea::placeholder {
     color: color-mix(in srgb, var(--cat) 72%, #000000);
   }
 
-  /* Кнопка «+» новой операции. Круглая, синее «стекло» как у главной кнопки */
+  /* Кнопка новой операции. Пилюля с подписью, синее «стекло» как у главной */
   .fab {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 60px;
-    height: 60px;
+    gap: 8px;
+    height: 56px;
+    padding: 0 22px 0 18px;
     border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
     background: var(--fin-accent);
     color: var(--fin-on-accent);
     box-shadow:

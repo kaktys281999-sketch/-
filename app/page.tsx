@@ -11,10 +11,11 @@ import { Debts } from "@/components/Debts";
 import { Credits } from "@/components/Credits";
 import { Subscriptions } from "@/components/Subscriptions";
 import { Settings } from "@/components/Settings";
+import { StatementSheet } from "@/components/Statement";
 import { SyncBadge } from "@/components/SyncBadge";
 
 // Навигация как в мобильном Copilot Money (решение Тимура 04.10.2026): разделы
-// вкладками-пилюлями сверху с прокруткой, новая операция круглой кнопкой «+»
+// вкладками-пилюлями сверху с прокруткой, новая операция кнопкой «+ Операция»
 // и окном поверх экрана. Раньше было семь вкладок внизу, на телефоне тесно.
 type Tab = "summary" | "operations" | "debts" | "credits" | "subscriptions" | "settings";
 
@@ -40,6 +41,10 @@ export default function Home() {
   // нажатым на «Сводке».
   const [addOpen, setAddOpen] = useState(false);
   const [addPrefill, setAddPrefill] = useState<Partial<Omit<Operation, "id">> | undefined>();
+  // Окно загрузки выписки банка
+  const [statementOpen, setStatementOpen] = useState(false);
+  const openStatement = () => setStatementOpen(true);
+  const sheetOpen = addOpen || statementOpen;
   const tabsRef = useRef<HTMLElement>(null);
 
   function openAdd(prefill?: Partial<Omit<Operation, "id">>) {
@@ -66,11 +71,11 @@ export default function Home() {
 
   // Под открытым окном страница не прокручивается
   useEffect(() => {
-    document.body.style.overflow = addOpen ? "hidden" : "";
+    document.body.style.overflow = sheetOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [addOpen]);
+  }, [sheetOpen]);
 
   // Текущий месяц и работа с localStorage — только на клиенте, чтобы
   // статически отрендеренный HTML не расходился с гидрацией.
@@ -145,11 +150,12 @@ export default function Home() {
               onOpenSearch={openSearch}
               onTransferFrom={openTransferFrom}
               onOpenSettings={() => setTab("settings")}
+              onOpenStatement={openStatement}
             />
           )}
           {tab === "operations" && (
             <div className="md:mx-auto md:max-w-4xl">
-              <Operations month={month} search={opsSearch} />
+              <Operations month={month} search={opsSearch} onOpenStatement={openStatement} />
             </div>
           )}
           {tab === "debts" && (
@@ -169,24 +175,40 @@ export default function Home() {
           )}
           {tab === "settings" && (
             <div className="md:mx-auto md:max-w-2xl">
-              <Settings />
+              <Settings onOpenStatement={openStatement} />
             </div>
           )}
         </div>
       </div>
 
-      {/* Новая операция: круглая кнопка «+», как у Copilot */}
-      {!addOpen && (
+      {/* Новая операция. Кнопка с подписью: одну круглую «+» Тимур не нашёл
+          (05.10.2026), хотя у Copilot она такая */}
+      {!sheetOpen && (
         <button
           type="button"
           onClick={() => openAdd()}
-          aria-label="Добавить операцию"
-          className="fab fixed bottom-[max(20px,calc(env(safe-area-inset-bottom)+12px))] right-5 z-30 md:right-[max(24px,calc((100vw-64rem)/2))]"
+          className="fab fixed bottom-[max(20px,calc(env(safe-area-inset-bottom)+12px))] right-4 z-30 md:right-[max(24px,calc((100vw-64rem)/2))]"
         >
-          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
           </svg>
+          Операция
         </button>
+      )}
+
+      {statementOpen && (
+        <StatementSheet
+          onClose={() => setStatementOpen(false)}
+          onShowOperations={(m) => {
+            setStatementOpen(false);
+            setMonth(m);
+            setTab("operations");
+          }}
+          onOpenSettings={() => {
+            setStatementOpen(false);
+            setTab("settings");
+          }}
+        />
       )}
 
       {addOpen && (

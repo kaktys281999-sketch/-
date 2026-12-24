@@ -26,7 +26,7 @@ const EXPENSE_CATEGORIES = TYPES.filter(
   (t) => t.type === "expense_personal" || t.type === "expense_work"
 ).flatMap((t) => t.categories.map((c) => c.name));
 
-export function Settings() {
+export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) {
   const { state, setPrimaryAccount, resetAll } = useStore();
   const primaryId =
     state.primaryAccountId ?? state.accounts[0]?.id ?? "";
@@ -72,6 +72,15 @@ export function Settings() {
       <div>
         <SettingsTitle>Данные</SettingsTitle>
         <Card className="!p-0">
+          {onOpenStatement && (
+            <button
+              type="button"
+              onClick={onOpenStatement}
+              className="w-full border-b border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
+            >
+              Загрузить выписку банка (PDF)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

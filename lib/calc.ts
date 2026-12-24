@@ -11,7 +11,7 @@ import {
   Reconciliation,
 } from "./types";
 import { getCategorySign } from "./categories";
-import { monthKeyFromISO, shiftMonth } from "./format";
+import { addDaysISO, monthKeyFromISO, shiftMonth } from "./format";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -204,12 +204,6 @@ export function nextCreditCardDueDate(
 // следующий, а платёж, внесённый (или записанный) поздно, закрывает свой
 // месяц, а не следующий.
 export const CARD_REMINDER_DAYS = 7;
-
-function addDaysISO(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(y, m - 1, d + days);
-  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-}
 
 // Сколько внесено на карту переводами с других счетов в (from, to].
 export function creditCardPaidBetween(
@@ -789,13 +783,21 @@ export interface DatedDelta {
   at?: number;
 }
 
+// Момент операции по времени из выписки. Банк печатает московское время
+export function bankMoment(o: Operation): number | undefined {
+  if (!o.time) return undefined;
+  const at = Date.parse(`${o.date}T${o.time}:00+03:00`);
+  return Number.isNaN(at) ? undefined : at;
+}
+
 export function accountDeltas(state: AppState, accountId: string): DatedDelta[] {
   const out: DatedDelta[] = [];
   const push = (key: string, date: string, delta: number, at?: number) => {
     if (delta) out.push({ key, date, delta, at });
   };
   for (const o of state.operations) {
-    if (!o.deleted) push(`op:${o.id}`, o.date, operationAccountDelta(o, accountId), o.updatedAt);
+    // у записи из выписки известно время в банке, оно точнее момента ввода
+    if (!o.deleted) push(`op:${o.id}`, o.date, operationAccountDelta(o, accountId), bankMoment(o) ?? o.updatedAt);
   }
   for (const t of state.transfers ?? []) {
     if (!t.deleted) push(`tr:${t.id}`, t.date, transferAccountDelta(t, accountId), t.updatedAt);

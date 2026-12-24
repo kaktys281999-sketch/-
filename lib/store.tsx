@@ -47,6 +47,8 @@ import {
   HubConflictError,
 } from "./sync";
 import { ensureAlfaAccounts } from "./accounts";
+import { applyPlan, undoImport, Choices, Plan } from "./statement/plan";
+import { buildOutlook, outlookStale } from "./outlook";
 
 const STORAGE_KEY = "finance-tracker-v1";
 const SYNC_KEY = "finance-tracker-sync-v1";
@@ -151,6 +153,9 @@ interface StoreContextValue {
   addDebtPayment: (debtId: string, payment: Omit<DebtPayment, "id">) => void;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   settleDebt: (debtId: string, accountId: string) => void;
+  // Выписка банка. acceptStatement возвращает id загрузки, по нему её отменяют
+  acceptStatement: (plan: Plan, choices: Choices) => string;
+  undoStatement: (importId: string) => void;
   resetAll: () => void;
   // Синхронизация с Google-таблицей
   sync: SyncConfig;
@@ -246,6 +251,8 @@ function parseStoredState(raw: string): AppState {
     recurring: parsed.recurring ?? [],
     debts: parsed.debts ?? [],
     deletedAccountIds,
+    ...(parsed.bankRows ? { bankRows: parsed.bankRows } : {}),
+    ...(parsed.bankImports ? { bankImports: parsed.bankImports } : {}),
     updatedAt: parsed.updatedAt ?? 0,
     // сохранено старой версией — датируем настройки временем документа
     settingsUpdatedAt: parsed.settingsUpdatedAt ?? parsed.updatedAt ?? 0,
@@ -373,9 +380,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         json = canonicalJson(merged);
         // Хаб уже содержит то же самое (порядок записей не важен) — не пишем зря.
-        if (json === remoteJson) break;
+        // Раз в день пишем и без правок, чтобы календарь пульта видел свежий
+        // список платежей.
+        const today = todayISO();
+        if (json === remoteJson && !outlookStale(remote, today)) break;
         try {
-          await push(url, toPayload(merged), rev);
+          await push(url, { ...toPayload(merged), outlook: buildOutlook(merged, today, Date.now()) }, rev);
           break;
         } catch (e) {
           if (e instanceof HubConflictError && attempt < MAX_CONFLICT_ATTEMPTS) continue;
@@ -587,6 +597,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   // редактирование оплаты подписки выкидывало её из истории
                   // и из «потрачено на подписки».
                   recurringId: op.recurringId ?? o.recurringId,
+                  // и о времени из выписки: оно верно, пока не сменили дату
+                  time: op.time ?? (op.date === o.date ? o.time : undefined),
                   id,
                   updatedAt: now,
                 }
@@ -1212,6 +1224,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }));
     };
 
+    // ===== Выписка банка =====
+    const acceptStatement = (plan: Plan, choices: Choices): string => {
+      const id = uid();
+      const now = Date.now();
+      setState((s) => applyPlan(s, plan, choices, now, id));
+      return id;
+    };
+    const undoStatement = (importId: string) => {
+      setState((s) => undoImport(s, importId, Date.now()));
+    };
+
     const resetAll = () => {
       setState((s) => {
         const now = Date.now();
@@ -1228,6 +1251,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           recurring: (s.recurring ?? []).map((r) => ({ ...r, deleted: true, updatedAt: now })),
           goal: { name: "", target: 0, saved: 0 },
           budgets: {},
+          // иначе та же выписка после сброса считалась бы уже загруженной
+          bankRows: Object.fromEntries(
+            Object.entries(s.bankRows ?? {}).map(([k, r]) => [k, { ...r, off: true, at: now }])
+          ),
+          bankImports: (s.bankImports ?? []).map((i) => ({ ...i, undone: true, updatedAt: now })),
           updatedAt: now,
           settingsUpdatedAt: now,
         };
@@ -1273,6 +1301,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addDebtPayment,
       deleteDebtPayment,
       settleDebt,
+      acceptStatement,
+      undoStatement,
       resetAll,
       sync,
       syncState,

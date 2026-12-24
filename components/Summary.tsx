@@ -37,13 +37,18 @@ import {
   daysUntil,
   relativeDayLabel,
   todayISO,
+  plural,
 } from "@/lib/format";
+import { accountedUntil } from "@/lib/statement/plan";
 import { Card, Money, Sparkline } from "./ui";
 import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
 import { SpendingLine } from "./SpendingLine";
 import { accountColor } from "@/lib/accounts";
 import { Account } from "@/lib/types";
+
+// После стольких дней без записей «Сводка» предлагает загрузить выписку
+const STATEMENT_NUDGE_DAYS = 5;
 
 type ReminderKind = "subscription" | "credit" | "debt" | "credit_card";
 
@@ -77,6 +82,7 @@ export function Summary({
   onOpenSearch,
   onTransferFrom,
   onOpenSettings,
+  onOpenStatement,
 }: {
   month: string;
   onSelectMonth?: (key: string) => void;
@@ -87,6 +93,7 @@ export function Summary({
   onOpenSearch?: (query: string) => void;
   onTransferFrom?: (accountId: string) => void;
   onOpenSettings?: () => void;
+  onOpenStatement?: () => void;
 }) {
   const {
     state,
@@ -263,6 +270,9 @@ export function Summary({
   const subsMonthly = subscriptionsMonthlyTotal(state);
   const topNotes = notesBreakdown(state, month).slice(0, 6);
   const hasData = state.operations.some((o) => !o.deleted);
+  // Сколько полных дней без записей. Вчера и сегодня в выписку ещё не попали
+  const until = accountedUntil(state);
+  const silentDays = until ? -daysUntil(until) - 1 : null;
 
   return (
     <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
@@ -283,8 +293,21 @@ export function Summary({
       )}
       {!hasData && (
         <div className="card p-5 text-[14px] leading-relaxed md:col-span-2">
-          Привет! Здесь будет ваша сводка. Добавьте первую операцию кнопкой «+»
-          внизу, и появятся балансы, статистика и графики.
+          Привет! Здесь будет ваша сводка. Добавьте первую операцию кнопкой внизу,
+          и появятся балансы, статистика и графики.
+        </div>
+      )}
+      {hasData && onOpenStatement && silentDays !== null && silentDays >= STATEMENT_NUDGE_DAYS && (
+        <div className="card flex items-center justify-between gap-3 p-4 md:col-span-2">
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold leading-snug">Учёт есть по {formatDateShort(until!)}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-dim">
+              {silentDays} {plural(silentDays, ["день", "дня", "дней"])} без записей закроет одна выписка банка
+            </span>
+          </span>
+          <button type="button" onClick={onOpenStatement} className="btn-primary shrink-0 px-4 text-[15px]">
+            Загрузить
+          </button>
         </div>
       )}
 

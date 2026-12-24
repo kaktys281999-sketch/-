@@ -13,13 +13,16 @@ import {
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
 import { categoryStyle, categoryShort } from "@/lib/categoryStyle";
-
+import { lastImport } from "@/lib/statement/plan";
+import { AppState } from "@/lib/types";
 
 export function Operations({
   month,
   search,
+  onOpenStatement,
 }: {
   month: string;
+  onOpenStatement?: () => void;
   // внешний запрос поиска (например, из «Куда уходят деньги») с seq для повторов
   search?: { q: string; seq: number };
 }) {
@@ -112,7 +115,8 @@ export function Operations({
           (isNum && String(Math.round(o.amount)).startsWith(qNum))
         );
       })
-      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      // внутри дня по времени из выписки, записи без времени идут после
+      .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (b.time ?? "").localeCompare(a.time ?? "")));
   }, [baseOps, filter, typeFilter, q, state.accounts]);
 
   // Группировка по дням
@@ -174,6 +178,8 @@ export function Operations({
         onChange={setQuery}
         placeholder="Категория, заметка, сумма…"
       />
+
+      {!q && onOpenStatement && <StatementRow state={state} onOpen={onOpenStatement} />}
 
       {q &&
         (() => {
@@ -322,6 +328,27 @@ export function Operations({
         />
       )}
     </div>
+  );
+}
+
+// Вход в загрузку выписки: строка с эмодзи, как операции ниже
+function StatementRow({ state, onOpen }: { state: AppState; onOpen: () => void }) {
+  const last = lastImport(state);
+  return (
+    <button type="button" onClick={onOpen} className="card flex w-full items-center gap-3 px-4 py-2.5 text-left">
+      <span aria-hidden className="cat-tile h-10 w-10 shrink-0 text-[19px]" style={{ ["--cat" as string]: "#5B8CFF" }}>
+        🧾
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">Загрузить выписку банка</span>
+        <span className="block truncate text-[13px] text-dim">
+          {last ? `загружено по ${formatDateLong(last.to)}` : "траты разложатся сами"}
+        </span>
+      </span>
+      <span aria-hidden className="shrink-0 text-dim">
+        ›
+      </span>
+    </button>
   );
 }
 

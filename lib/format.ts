@@ -98,13 +98,17 @@ export function daysUntil(iso: string): number {
   return Math.round((target.getTime() - today.getTime()) / 86400000);
 }
 
+// Слово при числе: plural(3, ["день", "дня", "дней"]) → «дня»
+export function plural(n: number, forms: [string, string, string]): string {
+  const mod10 = Math.abs(n) % 10;
+  const mod100 = Math.abs(n) % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return forms[1];
+  return forms[2];
+}
+
 function pluralDays(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  let word = "дней";
-  if (mod10 === 1 && mod100 !== 11) word = "день";
-  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) word = "дня";
-  return `${n} ${word}`;
+  return `${n} ${plural(n, ["день", "дня", "дней"])}`;
 }
 
 // «сегодня» / «завтра» / «через 5 дней» / «просрочен на 3 дня»
@@ -128,6 +132,13 @@ export function shiftMonth(key: string, delta: number): string {
   const [y, m] = key.split("-").map(Number);
   const date = new Date(y, m - 1 + delta, 1);
   return monthKey(date);
+}
+
+export function addDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  const mm = (dt.getMonth() + 1).toString().padStart(2, "0");
+  return `${dt.getFullYear()}-${mm}-${dt.getDate().toString().padStart(2, "0")}`;
 }
 
 // Прибавить n месяцев к ISO-дате, сохранив день (с обрезкой под короткие месяцы).

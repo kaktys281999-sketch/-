@@ -7,8 +7,11 @@ import {
   RecurringRule,
   Transfer,
   Account,
+  BankRow,
+  BankImport,
 } from "./types";
 import { restoreRecurringIds } from "./calc";
+import type { Outlook } from "./outlook";
 
 // Формат данных, которыми приложение обменивается с Google-таблицей
 export interface SyncPayload {
@@ -30,6 +33,11 @@ export interface SyncPayload {
   debts?: AppState["debts"];
   deletedAccountIds?: AppState["deletedAccountIds"];
   settingsUpdatedAt?: AppState["settingsUpdatedAt"];
+  bankRows?: AppState["bankRows"];
+  bankImports?: AppState["bankImports"];
+  // производное для календаря «Моей системы» (lib/outlook.ts). Кладём при
+  // отправке, при чтении не берём, в сравнении не участвует
+  outlook?: Outlook;
 }
 
 // Преобразовать легаси-кредит (один) в новую сущность
@@ -78,6 +86,9 @@ export function toPayload(s: AppState): SyncPayload {
     debts: s.debts ?? [],
     deletedAccountIds: s.deletedAccountIds ?? {},
     settingsUpdatedAt: s.settingsUpdatedAt ?? 0,
+    // пока выписок не загружали, документ остаётся прежним
+    ...(s.bankRows && Object.keys(s.bankRows).length ? { bankRows: s.bankRows } : {}),
+    ...(s.bankImports?.length ? { bankImports: s.bankImports } : {}),
   };
 }
 
@@ -102,6 +113,8 @@ export function fromPayload(p: SyncPayload): AppState {
     // самого документа (как сливалось раньше), иначе правка настроек на ещё не
     // обновлённом телефоне проигрывала бы всегда.
     settingsUpdatedAt: p.settingsUpdatedAt ?? p.updatedAt ?? 0,
+    ...(p.bankRows ? { bankRows: p.bankRows } : {}),
+    ...(p.bankImports ? { bankImports: p.bankImports } : {}),
   };
 }
 
@@ -124,6 +137,7 @@ export function canonicalJson(s: AppState): string {
     recurring: byId(p.recurring),
     debts: byId(p.debts),
     templates: byId(p.templates),
+    ...(p.bankImports ? { bankImports: byId(p.bankImports) } : {}),
   };
   return JSON.stringify(sorted, (_key, value) =>
     value && typeof value === "object" && !Array.isArray(value)
@@ -134,6 +148,33 @@ export function canonicalJson(s: AppState): string {
         )
       : value
   );
+}
+
+// Связи строк выписки с записями: у каждой строки побеждает более поздняя
+// версия (в том числе отмена загрузки).
+function mergeBankRows(
+  a: Record<string, BankRow> | undefined,
+  b: Record<string, BankRow> | undefined
+): Record<string, BankRow> | undefined {
+  if (!a || !b) return a ?? b;
+  const out: Record<string, BankRow> = { ...a };
+  for (const [key, row] of Object.entries(b)) {
+    if (!out[key] || row.at >= out[key].at) out[key] = row;
+  }
+  return out;
+}
+
+function mergeBankImports(
+  a: BankImport[] | undefined,
+  b: BankImport[] | undefined
+): BankImport[] | undefined {
+  if (!a || !b) return a ?? b;
+  const byId = new Map(a.map((i) => [i.id, i]));
+  for (const i of b) {
+    const cur = byId.get(i.id);
+    if (!cur || i.updatedAt >= cur.updatedAt) byId.set(i.id, i);
+  }
+  return Array.from(byId.values());
 }
 
 // Слияние двух состояний без потери данных.
@@ -261,7 +302,12 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     ? settingsBase.primaryAccountId
     : accounts[0]?.id;
 
+  const bankRows = mergeBankRows(local.bankRows, remote.bankRows);
+  const bankImports = mergeBankImports(local.bankImports, remote.bankImports);
+
   return {
+    ...(bankRows ? { bankRows } : {}),
+    ...(bankImports ? { bankImports } : {}),
     accounts,
     goal: settingsBase.goal,
     primaryAccountId,
