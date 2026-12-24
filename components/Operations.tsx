@@ -13,7 +13,7 @@ import {
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
 import { categoryStyle, categoryShort } from "@/lib/categoryStyle";
-import { lastImport } from "@/lib/statement/plan";
+import { lastImport } from "@/lib/statement/apply";
 import { AppState } from "@/lib/types";
 
 export function Operations({
@@ -340,7 +340,7 @@ function StatementRow({ state, onOpen }: { state: AppState; onOpen: () => void }
         🧾
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium">Загрузить выписку банка</span>
+        <span className="block text-[15px] font-medium">Загрузить выписки банков</span>
         <span className="block truncate text-[13px] text-dim">
           {last ? `загружено по ${formatDateLong(last.to)}` : "траты разложатся сами"}
         </span>

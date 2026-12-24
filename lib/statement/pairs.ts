@@ -1,0 +1,178 @@
+// Одни и те же деньги в двух выписках. Перевод с Яндекса в Сбер стоит расходом
+// в одной и приходом в другой, в приложении это одна запись «перевод». Здесь же
+// покупки, которые записали не на тот счёт.
+import { AppState, BankRow, Operation } from "../types";
+import { assign, dayDiff, minutesApart, Move } from "./match";
+import { bankIdOf, isOwner, Owner, selfTransfer } from "./owner";
+import { similarity } from "./places";
+import type { Plan, PlanRow } from "./plan";
+
+const DAY_MIN = 24 * 60;
+// Без единой подсказки, что перевод себе, верим только почти одновременным
+const BLIND_MIN = 15;
+
+const MOVABLE = new Set(["person", "own", "other"]);
+const waiting = (r: PlanRow) => r.status === "new" || r.status === "old";
+
+// Насколько строка похожа на перевод себе в банк второй стороны. null это «нет»
+function evidence(r: PlanRow, otherBank: string, who: Owner): number | null {
+  if (!MOVABLE.has(r.about.kind)) return null;
+  const self = selfTransfer(r.about, who);
+  if (self === false) return null;
+  const bank = bankIdOf(r.about.bank);
+  if (bank && bank !== otherBank) return null;
+  return (self ? 1 : 0) + (bank ? 1 : 0);
+}
+
+function pairWeight(out: PlanRow, inn: PlanRow, outBank: string, inBank: string, who: Owner): number | null {
+  const a = evidence(out, inBank, who);
+  const b = evidence(inn, outBank, who);
+  if (a === null || b === null) return null;
+  const known = a + b;
+  const apart = minutesApart(out.row, inn.row);
+  if (apart !== null) return apart <= (known ? DAY_MIN : BLIND_MIN) ? 5000 - apart + known : null;
+  const days = Math.abs(dayDiff(out.row.date, inn.row.date));
+  return days <= (known ? 3 : 1) ? 3000 - days * 500 + known : null;
+}
+
+// Пары «ушло там, пришло здесь» среди ещё не узнанных строк. Запись заводит
+// сторона, с которой ушло, вторая только ссылается на неё.
+export function pairTransfers(plans: Plan[], who: Owner, apart: ReadonlySet<string>): void {
+  const outs = new Map<number, { r: PlanRow; plan: Plan }[]>();
+  const ins = new Map<number, { r: PlanRow; plan: Plan }[]>();
+  for (const plan of plans) {
+    for (const r of plan.rows) {
+      if (!waiting(r) || !MOVABLE.has(r.about.kind)) continue;
+      const map = r.row.kop < 0 ? outs : ins;
+      const kop = Math.abs(r.row.kop);
+      const list = map.get(kop);
+      if (list) list.push({ r, plan });
+      else map.set(kop, [{ r, plan }]);
+    }
+  }
+  for (const [kop, from] of outs) {
+    const to = ins.get(kop);
+    if (!to) continue;
+    const weights = from.map((o) =>
+      to.map((i) =>
+        o.plan === i.plan || apart.has(o.r.row.key)
+          ? null
+          : pairWeight(o.r, i.r, o.plan.statement.bank, i.plan.statement.bank, who)
+      )
+    );
+    assign(weights).forEach((j, i) => {
+      if (j < 0) return;
+      const lead = from[i];
+      const back = to[j];
+      if (back.r.status === "new") lead.r.status = "new";
+      lead.r.target = { kind: "transfer", otherId: back.plan.accountId, note: "" };
+      lead.r.sure = true;
+      lead.r.pair = { accountId: back.plan.accountId, key: back.r.row.key, lead: true };
+      back.r.status = "pair";
+      back.r.pair = { accountId: lead.plan.accountId, key: lead.r.row.key, lead: false };
+    });
+  }
+}
+
+// ----- Вторая сторона уже записана прошлой загрузкой -----
+
+// Файлы загружают и по одному. Т-Банк загрузили первым, и перевод «по номеру
+// телефона» лёг в расходы. Или Сбер напечатал перевод себе без банка, и
+// приложение угадало не тот счёт. Когда приходит выписка второй стороны, видно,
+// откуда и куда шли деньги. Правим только запись, которую сделала сама загрузка
+// и которую с тех пор не трогали.
+export function joinEarlier(
+  state: AppState,
+  plans: Plan[],
+  who: Owner,
+  linkedBy: ReadonlyMap<string, ReadonlySet<string>>
+): void {
+  interface Free {
+    o: Operation;
+    place: string;
+    anchor: string; // счёт, по выписке которого запись сделана
+    sign: 1 | -1; // деньги на этом счёте прибавились или убавились
+  }
+  const free: Free[] = [];
+  const ops = new Map(state.operations.map((o) => [o.id, o]));
+  for (const l of Object.values(state.bankRows ?? {}) as BankRow[]) {
+    if (l.off || !l.add || !l.to.startsWith("op:")) continue;
+    const o = ops.get(l.to.slice(3));
+    if (!o || o.deleted || o.recurringId || o.updatedAt !== l.at) continue;
+    const by = linkedBy.get(l.to);
+    if (!by || by.size !== 1) continue; // обе стороны уже нашлись
+    const anchor = [...by][0];
+    const out = o.type === "transfer" ? o.accountId === anchor : o.type !== "income";
+    if (o.type === "credit_loan") continue;
+    free.push({ o, place: l.place, anchor, sign: out ? -1 : 1 });
+  }
+  if (!free.length) return;
+  const used = new Set<string>();
+  for (const plan of plans) {
+    for (const r of plan.rows) {
+      if (r.status !== "new" || r.pair || !MOVABLE.has(r.about.kind)) continue;
+      const self = selfTransfer(r.about, who);
+      if (self === false) continue;
+      let best: { f: Free; w: number } | null = null;
+      for (const f of free) {
+        if (used.has(f.o.id) || f.anchor === plan.accountId) continue;
+        if (Math.sign(r.row.kop) === f.sign) continue;
+        if (Math.round(f.o.amount * 100) !== Math.abs(r.row.kop)) continue;
+        const mine = self === true || f.o.type === "transfer" || isOwner(f.place, who.name);
+        const nameless = /^перевод|быстрых платежей|онлайн/.test(f.place);
+        if (!mine && !nameless) continue;
+        const min = minutesApart(r.row, f.o);
+        const days = Math.abs(dayDiff(r.row.date, f.o.date));
+        const ok = min !== null ? min <= (mine ? DAY_MIN : BLIND_MIN) : days <= (mine ? 3 : 0);
+        if (!ok) continue;
+        const w = min !== null ? 5000 - min : 1000 - days;
+        if (!best || w > best.w) best = { f, w };
+      }
+      if (!best) continue;
+      used.add(best.f.o.id);
+      r.target = { kind: "join", opId: best.f.o.id, otherId: best.f.anchor };
+      r.sure = true;
+    }
+  }
+}
+
+// ----- Записали не на тот счёт -----
+
+// Покупка есть в выписке Сбера, а внесена на Яндекс, и в выписке Яндекса её
+// нет. Запись не меняем, но и второй раз не добавляем.
+export function matchElsewhere(plans: Plan[]): void {
+  if (plans.length < 2) return;
+  const edges: { r: PlanRow; m: Move; from: Plan; w: number }[] = [];
+  for (const from of plans) {
+    for (const m of from.onlyInApp) {
+      if (m.type === "transfer" || m.time) continue;
+      for (const plan of plans) {
+        if (plan === from) continue;
+        for (const r of plan.rows) {
+          if (r.status !== "new" || r.pair) continue;
+          if (Math.sign(r.row.kop) !== Math.sign(m.kop) || Math.abs(r.row.kop - m.kop) > 100) continue;
+          const days = Math.abs(dayDiff(r.row.date, m.date));
+          if (days > 1) continue;
+          const like = m.note.trim()
+            ? Math.max(similarity(r.about.place, m.note), similarity(r.about.label, m.note))
+            : 0;
+          // без похожего названия верим только крупной сумме в тот же день
+          if (like < 0.7 && !(days === 0 && Math.abs(m.kop) >= 30000)) continue;
+          edges.push({ r, m, from, w: like * 100 - days * 20 });
+        }
+      }
+    }
+  }
+  edges.sort((a, b) => b.w - a.w);
+  const usedRow = new Set<PlanRow>();
+  const usedMove = new Set<Move>();
+  for (const e of edges) {
+    if (usedRow.has(e.r) || usedMove.has(e.m)) continue;
+    usedRow.add(e.r);
+    usedMove.add(e.m);
+    e.r.status = "matched";
+    e.r.refs = [e.m.ref];
+    e.r.elsewhere = e.from.accountId;
+  }
+  for (const p of plans) p.onlyInApp = p.onlyInApp.filter((m) => !usedMove.has(m));
+}

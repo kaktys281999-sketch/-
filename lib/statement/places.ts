@@ -1,7 +1,9 @@
-// Что за операция в строке выписки и где она прошла. Банк печатает только
-// описание («Оплата товаров и услуг PYATEROCHKA 1234»), категории и кода
-// магазина в выписке нет, поэтому место узнаём по тексту.
+// Что за операция в строке выписки и где она прошла. Каждый банк описывает
+// операции своими словами, здесь они сводятся к одному виду: магазин, человек,
+// перевод себе, наличные. Место узнаём по тексту, у Сбера помогает его
+// категория, у Альфы код вида магазина.
 import { OpType } from "../types";
+import { BankId, StatementRow } from "./core";
 
 export type MoveKind =
   | "shop" // оплата в магазине или сервисе
@@ -22,6 +24,20 @@ export interface Described {
   place: string;
   label: string; // как показать и записать в заметку
   bank?: string; // банк второй стороны перевода
+  phone?: string; // телефон второй стороны, в данные не попадает
+  guess?: Guess; // категория по подсказке банка, когда место незнакомое
+}
+
+export interface Guess {
+  type: Exclude<OpType, "transfer">;
+  category: string;
+}
+
+// Что банк напечатал кроме описания
+export interface Hint {
+  bank?: BankId;
+  group?: string;
+  mcc?: string;
 }
 
 interface KnownPlace {
@@ -141,6 +157,39 @@ const KNOWN: KnownPlace[] = [
 
 const PHONE = /(?:\+?7|\b8)[\s(]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/g;
 
+const own = (category: string): Guess => ({ type: "expense_personal", category });
+
+// Категории Сбера. «Прочие операции» и переводы не подсказывают ничего
+const GROUPS: [RegExp, Guess][] = [
+  [/супермаркет|продукт/, own(FOOD)],
+  [/ресторан|кафе|фастфуд/, own(CAFE)],
+  [/транспорт|автомобил|путешеств|топлив|заправ/, own(RIDE)],
+  [/связь|интернет|коммунальн/, own(SUBS)],
+  [/здоровь|красот|одежд|для дома|развлечен|спорт|образован|детск|книг|подар|цвет|животн|электрон/, own(MISC)],
+];
+
+// Коды вида магазина. 4829 и 6000-6999 это переводы и банки, по ним не судим
+function byMcc(mcc: string): Guess | undefined {
+  const n = Number(mcc);
+  if (n === 4829 || (n >= 6000 && n <= 6999) || n === 7995) return undefined;
+  if ([5300, 5411, 5422, 5441, 5451, 5499, 5921].includes(n)) return own(FOOD);
+  if ([5462, 5811, 5812, 5813, 5814].includes(n)) return own(CAFE);
+  if (
+    (n >= 3000 && n <= 3441) || // авиакомпании и прокат машин
+    [4011, 4111, 4112, 4121, 4131, 4511, 4784, 4789, 5172, 5541, 5542, 5983, 7512, 7523].includes(n)
+  ) {
+    return own(RIDE);
+  }
+  if ([4812, 4813, 4814, 4816, 4899, 5815, 5816, 5817, 5818, 5968].includes(n)) return own(SUBS);
+  return n >= 4000 ? own(MISC) : undefined;
+}
+
+function guessOf(hint: Hint): Guess | undefined {
+  if (hint.mcc) return byMcc(hint.mcc);
+  const g = hint.group ? lower(hint.group) : "";
+  return g ? GROUPS.find(([re]) => re.test(g))?.[1] : undefined;
+}
+
 export function lower(s: string): string {
   return s.toLowerCase().replace(/ё/g, "е");
 }
@@ -194,8 +243,42 @@ function shop(kind: MoveKind, rest: string, fallback: string): Described {
   return { kind, place, label: known?.label || pretty(rest) || fallback };
 }
 
+// «MAGNIT MM KRYLATYJ VORONEZH RUS»: Сбер и Т-Банк дописывают город и страну.
+// Без них один магазин из двух банков это одно место
+function withoutCity(raw: string): string {
+  const words = raw.trim().split(/\s+/);
+  if (words.length < 3 || !/^[A-Z]{3}$/.test(words[words.length - 1])) return raw.trim();
+  return words.slice(0, -2).join(" ");
+}
+
+// Перевод без имени: Т-Банк и Альфа печатают только телефон. В данные идут его
+// последние четыре цифры, чтобы отличать людей друг от друга
+function byPhone(text: string, kop: number): Described {
+  const phone = text.match(PHONE)?.[0].replace(/\D/g, "").slice(-10);
+  const tail = phone?.slice(-4);
+  return {
+    kind: "other",
+    place: tail ? `перевод ··${tail}` : "перевод без имени",
+    label: tail ? `Перевод ··${tail}` : kop > 0 ? "Поступление" : "Перевод",
+    ...(phone ? { phone } : {}),
+  };
+}
+
+// «К. Борис Тестович» у Сбера и «Борис Тестович К.» у Яндекса это один человек.
+// Инициал фамилии ставим в конец, «БОРИС» пишем как «Борис»
+function fullName(raw: string): string {
+  const words = raw
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((w) => (/^\p{Lu}{2,}$/u.test(w) ? w[0] + w.slice(1).toLowerCase() : w));
+  if (words.length > 1 && /^\p{Lu}\.?$/u.test(words[0])) words.push(`${words.shift()!.replace(/\.$/, "")}.`);
+  return words.join(" ");
+}
+
 // «Иван Тестовый И., +7 900 000-00-00, Т-Банк» → имя и банк
 function person(rest: string): Described | null {
+  const phone = rest.match(PHONE)?.[0].replace(/\D/g, "").slice(-10);
   const parts = rest
     .replace(PHONE, "")
     .split(",")
@@ -204,14 +287,101 @@ function person(rest: string): Described | null {
   if (!parts.length) return null;
   // сторона-организация это не человек
   if (/(^|\s)(ооо|ип|ао|пао|оао|зао)(\s|$)/i.test(parts[0])) return null;
-  const name = parts[0].replace(/\s+/g, " ");
-  if (!/^\p{Lu}/u.test(name)) return null;
+  const name = fullName(parts[0]);
+  if (!/^\p{Lu}/u.test(name) || /\d/.test(name)) return null;
   const bank = parts.length > 1 ? parts[parts.length - 1] : undefined;
-  return { kind: "person", place: placeKey(name), label: personLabel(name), ...(bank ? { bank } : {}) };
+  return {
+    kind: "person",
+    place: placeKey(name),
+    label: personLabel(name),
+    ...(bank ? { bank } : {}),
+    ...(phone ? { phone } : {}),
+  };
 }
 
-export function describe(text: string, kop: number): Described {
+export function describeRow(row: Pick<StatementRow, "text" | "kop" | "group" | "mcc">, bank: BankId): Described {
+  return describe(row.text, row.kop, { bank, group: row.group, mcc: row.mcc });
+}
+
+export function describe(text: string, kop: number, hint: Hint = {}): Described {
   const t = text.replace(/\s+/g, " ").trim();
+  const d =
+    (hint.bank === "sber"
+      ? sber(t, kop, lower(hint.group ?? ""))
+      : hint.bank === "tbank"
+        ? tbank(t, kop)
+        : hint.bank === "alfa"
+          ? alfa(t, kop)
+          : null) ?? common(t, kop);
+  const guess = kop < 0 && (d.kind === "shop" || d.kind === "other") ? guessOf(hint) : undefined;
+  return guess ? { ...d, guess } : d;
+}
+
+// ----- Сбер -----
+// «Перевод от К. Борис Тестович», «SBOL перевод 1234****5678 К. БОРИС ТЕСТОВИЧ»,
+// «MAGNIT MM KRYLATYJ VORONEZH RUS». Вид операции виднее по категории Сбера.
+function sber(t: string, kop: number, group: string): Described | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:SBOL )?перевод (?:от |для )?(?:[\d*•]{8,} )?(\p{Lu}.*)$/iu.exec(t))) {
+    // «… в Т-Банк», «… из Т-Банк»
+    const [, name, bank] = /^(.*?)(?: (?:в|из) (.+))?$/.exec(m[1])!;
+    const who = person(bank ? `${name}, ${bank}` : name);
+    if (who) return who;
+  }
+  if (/наличн/.test(group)) return { kind: "cash", place: "наличные", label: "Наличные" };
+  if (/возврат|отмена/.test(group) && kop > 0) {
+    const d = shop("refund", withoutCity(t), "Возврат");
+    return { ...d, label: d.label === "Возврат" ? d.label : `Возврат, ${d.label}` };
+  }
+  if (/комисси/i.test(t)) return null;
+  if (/перевод/.test(group) && !/счетами|вклад|накопит/i.test(t)) {
+    return shop("other", withoutCity(t), kop > 0 ? "Поступление" : "Перевод");
+  }
+  if (/[a-z]/i.test(t) && !/кредит|процент|капитализ|вклад|погашен/i.test(t)) {
+    const place = withoutCity(t);
+    return /^(?:проч|неизвестн)/.test(group) && kop > 0 ? shop("other", place, "Поступление") : shop("shop", place, "Оплата");
+  }
+  return null;
+}
+
+// ----- Т-Банк -----
+function tbank(t: string, kop: number): Described | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^оплата (?:в |услуг |товаров )?(.+)$/i.exec(t))) return shop("shop", withoutCity(m[1]), "Оплата");
+  if (/наличн|банкомат|\batm\b/i.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
+  if (/между (?:своими )?счетами|накопительн|копилк/i.test(t)) {
+    return { kind: "own", place: "между своими счетами", label: "Между своими счетами" };
+  }
+  if (/^(?:внешний|внутренний|внутрибанковский)?\s*(?:банковский )?перевод/i.test(t)) return byPhone(t, kop);
+  if ((m = /^пополнение\.? ?(.*)$/i.exec(t))) {
+    const d = shop("other", withoutCity(m[1]), "Пополнение");
+    return { ...d, label: "Пополнение", ...(m[1] ? { bank: m[1] } : {}) };
+  }
+  return null;
+}
+
+// ----- Альфа -----
+// «Операция по карте: 220015++++++7294, место совершения: RU\MOSCOW\KIOSK MCC5942»
+// и прежний вид «220015++++++7294 25079012\RU\MOSCOW\KIOSK 26.06.26 24.06.26 …»
+const ALFA_PLACE = /[A-Z]{2}[\\/][^\\/]*[\\/](.+?)[\\/]?(?=\s+(?:MCC|\d{2}\.\d{2}\.\d{2})|,|$)/i;
+function alfa(t: string, kop: number): Described | null {
+  if (/\d{4,6}\+{4,}\d{4}/.test(t)) {
+    if (/(?:снятие|выдача) наличн|\batm\b/i.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
+    const m = ALFA_PLACE.exec(t);
+    const place = m ? m[1].trim() : t.replace(/^.*?\+{4,}\d{4}[, ]*/, "").replace(/ ?MCC ?\d{4}.*$/i, "");
+    return shop(kop > 0 ? "refund" : "shop", place, kop > 0 ? "Возврат" : "Оплата");
+  }
+  if (/между (?:своими )?счетами/i.test(t)) {
+    return { kind: "own", place: "между своими счетами", label: "Между своими счетами" };
+  }
+  if (/систем\S* быстрых платежей|(?:^|\s)сбп(?:\s|$)|по номеру телефона/i.test(t)) return byPhone(t, kop);
+  if (kop > 0 && /заработн|зарплат|аванс/i.test(t)) return { kind: "other", place: "зарплата", label: "Зарплата" };
+  if (kop > 0 && /cash ?back/i.test(t)) return { kind: "cashback", place: "кешбэк", label: "Кешбэк" };
+  return null;
+}
+
+// ----- Общие слова и Яндекс -----
+function common(t: string, kop: number): Described {
   let m: RegExpExecArray | null;
 
   if (/перевод между (своими )?счетами/i.test(t)) {
@@ -245,6 +415,36 @@ export function describe(text: string, kop: number): Described {
     return person(m[1]) ?? shop("other", m[1], "Перевод");
   }
   return shop("other", t, kop > 0 ? "Поступление" : "Списание");
+}
+
+// ----- Имена -----
+// Банк печатает паспортное имя, в долгах и заметках его пишут по-домашнему
+const SHORT_NAMES: Record<string, string> = {
+  боря: "борис", макс: "максим", вова: "владимир", володя: "владимир", толик: "анатолий", толя: "анатолий",
+  саша: "александр", саня: "александр", леша: "алексей", леха: "алексей", дима: "дмитрий", димон: "дмитрий",
+  женя: "евгений", коля: "николай", миша: "михаил", паша: "павел", сережа: "сергей", серега: "сергей",
+  юра: "юрий", рома: "роман", костя: "константин", гоша: "георгий", жора: "георгий", влад: "владислав",
+  стас: "станислав", слава: "вячеслав", тема: "артем", андрюха: "андрей", кирюха: "кирилл", илюха: "илья",
+  федя: "федор", гриша: "григорий", леня: "леонид", витя: "виктор", петя: "петр", ваня: "иван", валера: "валерий",
+  настя: "анастасия", катя: "екатерина", лена: "елена", оля: "ольга", таня: "татьяна", наташа: "наталья",
+  маша: "мария", аня: "анна", даша: "дарья", света: "светлана", ира: "ирина", юля: "юлия", ксюша: "ксения",
+  вика: "виктория", рита: "маргарита", соня: "софья", лиза: "елизавета", галя: "галина", люда: "людмила",
+  люба: "любовь", надя: "надежда", оксана: "оксана", лера: "валерия", поля: "полина", алла: "алла",
+};
+
+// «Борис К.» у банка и «Боря» у владельца. Фамилию сверяем, если она есть с
+// обеих сторон
+export function sameName(bankName: string, note: string): boolean {
+  const words = (x: string) => lower(x).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const [b, ...bRest] = words(bankName);
+  const [n, ...nRest] = words(note);
+  if (!b || !n || n.length < 2) return false;
+  const formal = SHORT_NAMES[n] ?? n;
+  // «саша» и «женя» бывают женскими: александра, евгения, валерия
+  if (b !== formal && !(formal !== n && (b === `${formal}а` || b === formal.replace(/[йь]$/, "я")))) return false;
+  const last = nRest[nRest.length - 1];
+  if (!last || !bRest.length) return true;
+  return bRest.some((w) => w.startsWith(last) || last.startsWith(w));
 }
 
 // ----- Сравнение названия у банка с заметкой владельца -----

@@ -11,7 +11,8 @@ import { itemsToLines, PdfJs, readPdfLines } from "./pdf";
 import { describe, placeKey, similarity } from "./places";
 import { assign, matchRows, movesOf } from "./match";
 import { buildOutlook, dailySpend, outlookStale } from "../outlook";
-import { accountedUntil, applyPlan, buildPlan, isOwner, lastImport, NO_CHOICES, summarize, undoImport } from "./plan";
+import { buildPlan, isOwner, NO_CHOICES, summarize } from "./plan";
+import { accountedUntil, applyPlan, lastImport, undoImport } from "./apply";
 
 let passed = 0;
 let failed = 0;
@@ -247,6 +248,7 @@ function bank(rows: [string, string, number, string][], opening = 0, to?: string
   const outKop = list.reduce((s, r) => s + Math.max(0, -r.kop), 0);
   const seen = new Map<string, number>();
   return {
+    bank: "yandex",
     kind: "card",
     from: list[0].date,
     to: to ?? list[list.length - 1].date,
@@ -256,7 +258,8 @@ function bank(rows: [string, string, number, string][], opening = 0, to?: string
     outKop,
     owner: "Иванов Иван Петрович",
     rows: list.map((r) => {
-      const k = `${r.date}-${r.time}-${r.kop}-${r.text}`;
+      // в настоящих ключах пробелов нет, пробел разделяет ссылки на записи
+      const k = `${r.date}-${r.time}-${r.kop}-${r.text}`.replace(/ /g, "_");
       seen.set(k, (seen.get(k) ?? 0) + 1);
       return { ...r, key: `${k}-${seen.get(k)}` };
     }),
@@ -366,7 +369,7 @@ function story(): { state: AppState; st: Statement } {
   const before = JSON.stringify(state);
   const after = applyPlan(state, plan, NO_CHOICES, 5000, "imp1");
   eq(JSON.stringify(state), before, "исходные данные не тронуты");
-  eq(currentBalance(after, "yandex"), st.closingKop / 100, "остаток как в банке");
+  eq(currentBalance(after, "yandex"), st.closingKop! / 100, "остаток как в банке");
   eq(state.operations.every((o) => JSON.stringify(o) === JSON.stringify(after.operations.find((x) => x.id === o.id))), true, "записи владельца не изменились");
   eq(after.credits[0].payments.map((p) => [p.date, p.amount]), [["2026-10-29", 5000]], "платёж лёг в кредит");
   eq(after.operations.find((o) => o.id === "rec-sim-2026-10")?.amount, 560, "подписка оплачена настоящей суммой");
@@ -377,16 +380,16 @@ function story(): { state: AppState; st: Statement } {
 
   // та же выписка ещё раз, потом более длинная
   const again = buildPlan(after, st, "yandex");
-  eq(new Set(again.rows.map((r) => r.status)).size === 1 && again.rows[0].status === "known", true, "повторная загрузка ничего не добавляет");
+  eq([summarize(again, NO_CHOICES).adding, again.rows.filter((r) => r.status !== "known").map((r) => r.status)], [0, ["old"]], "повторная загрузка ничего не добавляет, пропущенное тогда предложит ещё раз");
   const longer = bank(
     [...st.rows.map((r) => [r.date, r.time!, r.kop / 100, r.text] as [string, string, number, string]), ["2026-11-12", "10:00", -500, "Исходящий перевод СБП, Анна Тестовна Т., +7 900 000-00-00, Т-Банк"], ["2026-11-13", "10:00", -150, SHOP + "NEVEDOMO CHTO"]],
     50000
   );
   const next = buildPlan(after, longer, "yandex");
-  eq([summarize(next, NO_CHOICES).adding, summarize(next, NO_CHOICES).old], [2, 0], "из длинной выписки добавятся только новые строки");
+  eq([summarize(next, NO_CHOICES).adding, summarize(next, NO_CHOICES).old], [2, 1], "из длинной выписки добавятся только новые строки");
   eq(next.asks.map((a) => a.label), ["Анна Т."], "магазин второй раз не спрашиваем, человека с одной операцией переспросим");
   const after2 = applyPlan(after, next, NO_CHOICES, 6000, "imp2");
-  eq(currentBalance(after2, "yandex"), longer.closingKop / 100, "остаток по новой выписке");
+  eq(currentBalance(after2, "yandex"), longer.closingKop! / 100, "остаток по новой выписке");
 
   // отмена
   const back = undoImport(after, "imp1", 7000);
@@ -395,14 +398,14 @@ function story(): { state: AppState; st: Statement } {
   eq(back.credits[0].payments, [], "отмена убрала платёж из кредита");
   eq(lastImport(back), undefined, "отменённая загрузка не считается");
   const redo = applyPlan(back, buildPlan(back, st, "yandex"), NO_CHOICES, 8000, "imp3");
-  eq([redo.operations.filter((o) => !o.deleted).length, currentBalance(redo, "yandex")], [after.operations.length, st.closingKop / 100], "после отмены можно загрузить заново");
+  eq([redo.operations.filter((o) => !o.deleted).length, currentBalance(redo, "yandex")], [after.operations.length, st.closingKop! / 100], "после отмены можно загрузить заново");
 
   // ответы владельца
   const anna = plan.asks.find((a) => a.label === "Анна Т.")!;
   const answered = applyPlan(state, plan, { groups: { [anna.key]: { kind: "op", type: "credit_loan", category: "Дал в долг", note: "Анна" } }, rows: {}, includeOld: true }, 5000, "imp1");
   eq(answered.operations.find((o) => o.note === "Анна")?.category, "Дал в долг", "ответ владельца сильнее предложения");
   eq(answered.operations.length, after.operations.length + 1, "пропущенное раньше добавляется по галочке");
-  eq(currentBalance(answered, "yandex"), st.closingKop / 100, "остаток от ответов не зависит");
+  eq(currentBalance(answered, "yandex"), st.closingKop! / 100, "остаток от ответов не зависит");
 
   // запись поменяли руками после загрузки, учимся на новой категории
   const edited = { ...after, operations: after.operations.map((o) => (o.note === "Nevedomo chto" ? { ...o, category: "Продукты / еда / вода", updatedAt: 5500 } : o)) };

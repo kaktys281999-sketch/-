@@ -39,7 +39,7 @@ import {
   todayISO,
   plural,
 } from "@/lib/format";
-import { accountedUntil } from "@/lib/statement/plan";
+import { accountedUntil } from "@/lib/statement/apply";
 import { Card, Money, Sparkline } from "./ui";
 import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
@@ -302,7 +302,7 @@ export function Summary({
           <span className="min-w-0">
             <span className="block text-[15px] font-semibold leading-snug">Учёт есть по {formatDateShort(until!)}</span>
             <span className="mt-0.5 block text-[13px] leading-snug text-dim">
-              {silentDays} {plural(silentDays, ["день", "дня", "дней"])} без записей закроет одна выписка банка
+              {silentDays} {plural(silentDays, ["день", "дня", "дней"])} без записей закроют выписки банков
             </span>
           </span>
           <button type="button" onClick={onOpenStatement} className="btn-primary shrink-0 px-4 text-[15px]">

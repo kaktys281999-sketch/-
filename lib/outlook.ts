@@ -15,7 +15,7 @@ import {
   totalOnHand,
 } from "./calc";
 import { addDaysISO, monthKeyFromISO, shiftMonth } from "./format";
-import { accountedUntil } from "./statement/plan";
+import { accountedUntil } from "./statement/apply";
 
 export interface OutlookItem {
   // постоянный: один и тот же платёж узнаётся завтра, даже если его перенесли

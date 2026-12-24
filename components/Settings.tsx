@@ -78,7 +78,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
               onClick={onOpenStatement}
               className="w-full border-b border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
             >
-              Загрузить выписку банка (PDF)
+              Загрузить выписки банков (PDF)
             </button>
           )}
           <button

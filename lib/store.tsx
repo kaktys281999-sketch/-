@@ -47,7 +47,8 @@ import {
   HubConflictError,
 } from "./sync";
 import { ensureAlfaAccounts } from "./accounts";
-import { applyPlan, undoImport, Choices, Plan } from "./statement/plan";
+import { applyBatch, undoImport } from "./statement/apply";
+import type { Batch, Choices } from "./statement/plan";
 import { buildOutlook, outlookStale } from "./outlook";
 
 const STORAGE_KEY = "finance-tracker-v1";
@@ -153,8 +154,8 @@ interface StoreContextValue {
   addDebtPayment: (debtId: string, payment: Omit<DebtPayment, "id">) => void;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   settleDebt: (debtId: string, accountId: string) => void;
-  // Выписка банка. acceptStatement возвращает id загрузки, по нему её отменяют
-  acceptStatement: (plan: Plan, choices: Choices) => string;
+  // Выписки банков. acceptStatement возвращает id загрузки, по нему её отменяют
+  acceptStatement: (batch: Batch, choices: Choices) => string;
   undoStatement: (importId: string) => void;
   resetAll: () => void;
   // Синхронизация с Google-таблицей
@@ -311,7 +312,7 @@ function withAlfa(s: AppState, on: boolean): AppState {
   return accounts === s.accounts ? s : { ...s, accounts };
 }
 
-function uid(): string {
+export function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
@@ -1225,10 +1226,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     // ===== Выписка банка =====
-    const acceptStatement = (plan: Plan, choices: Choices): string => {
+    const acceptStatement = (batch: Batch, choices: Choices): string => {
       const id = uid();
       const now = Date.now();
-      setState((s) => applyPlan(s, plan, choices, now, id));
+      setState((s) => applyBatch(s, batch, choices, now, id));
       return id;
     };
     const undoStatement = (importId: string) => {

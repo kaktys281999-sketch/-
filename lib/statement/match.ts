@@ -18,6 +18,9 @@ export interface Move {
   otherId?: string; // второй счёт перевода
   ruleId?: string;
   time?: string;
+  // перевод, записанный по выписке другого счёта: здесь его вторая сторона,
+  // время в двух банках расходится на минуты
+  mirror?: boolean;
 }
 
 const DAY = 86400000;
@@ -133,6 +136,12 @@ function pairScore(row: StatementRow, d: Described, m: Move, memory: Memory): nu
   if (Math.sign(row.kop) !== Math.sign(m.kop)) return null;
   const days = Math.abs(dayDiff(row.date, m.date));
   const diff = Math.abs(row.kop - m.kop);
+  if (m.mirror) {
+    if (d.kind === "shop" || diff > TOLERANCE || days > MAX_DAYS) return null;
+    const apart = minutesApart(row, m);
+    if (apart === null) return 150 - DAY_COST[days] * 2;
+    return apart <= 24 * 60 ? 190 - apart / 20 : null;
+  }
   // та же операция из прошлой загрузки, банк уточнил сумму или описание
   const sameMoment = Boolean(m.time) && m.time === row.time && days === 0;
   if (sameMoment && diff <= Math.abs(row.kop) * 0.25) return 200 - diff / 100;
@@ -155,6 +164,16 @@ function pairScore(row: StatementRow, d: Described, m: Move, memory: Memory): nu
 }
 
 const MIN_SCORE = 45;
+
+// Сколько минут между двумя событиями, null если у одного нет времени
+export function minutesApart(
+  a: { date: string; time?: string },
+  b: { date: string; time?: string }
+): number | null {
+  if (!a.time || !b.time) return null;
+  const at = (x: { date: string; time?: string }) => Date.parse(`${x.date}T${x.time}:00Z`) / 60000;
+  return Math.abs(at(a) - at(b));
+}
 
 // Венгерский алгоритм: наибольшая сумма очков, строка может остаться без пары.
 // weights[i][j] это очки пары или null. Возвращает для строки i столбец или -1.
