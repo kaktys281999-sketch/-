@@ -200,7 +200,7 @@ function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: strin
       accountId: ask.accountId,
     });
   }
-  const field = "field mt-1 min-h-[44px] w-full px-3 text-[16px]";
+  const field = "field mt-1 min-h-[44px] w-full !bg-[var(--fin-card)] px-3 text-[16px]";
   return (
     <div className="space-y-2.5 rounded-card bg-inset p-3">
       <label className="block text-[13px] text-dim">

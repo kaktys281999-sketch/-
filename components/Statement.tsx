@@ -124,7 +124,7 @@ export function StatementSheet({
         onClick={onClose}
         className="absolute inset-0 bg-[color-mix(in_srgb,var(--fin-bg)_70%,transparent)] backdrop-blur-sm"
       />
-      <div className="animate-sheet relative flex h-[100dvh] w-full flex-col bg-[var(--fin-bg)] md:h-[90vh] md:max-w-xl md:rounded-block md:shadow-2xl">
+      <div className="animate-sheet relative flex h-[100dvh] w-full flex-col bg-[var(--fin-bg)] md:h-[90vh] md:max-w-xl md:overflow-hidden md:rounded-block md:shadow-2xl">
         <div className="flex items-center justify-between px-4 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
           <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Выписки банков</span>
           <button type="button" onClick={onClose} className="btn-ghost min-h-[40px] px-3 text-[15px]">

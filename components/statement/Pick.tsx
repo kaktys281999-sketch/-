@@ -83,7 +83,7 @@ export function Pick({
           Выбрать PDF
         </button>
         <p className="mt-3 text-center text-[13px] text-dim">
-          Можно несколько файлов, они не покинут это устройство
+          Файлы остаются на вашем устройстве
         </p>
       </Card>
 

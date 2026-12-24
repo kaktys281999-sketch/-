@@ -258,7 +258,7 @@ function Balance({ value, typed, bank, onChange }: { value: number; typed: boole
             if (e.key === "Enter") e.currentTarget.blur();
           }}
           placeholder={pretty(value)}
-          className="field num min-h-[40px] w-[112px] !bg-[var(--fin-bg)] px-2.5 text-right text-[16px]"
+          className="field num min-h-[40px] w-[112px] !bg-[var(--fin-card)] px-2.5 text-right text-[16px]"
         />
         <span className="text-[14px] text-dim">₽</span>
       </span>
