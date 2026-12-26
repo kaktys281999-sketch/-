@@ -1,7 +1,7 @@
 "use client";
 
 import { Account, AppState } from "@/lib/types";
-import { categoryShort, categoryStyle } from "@/lib/categoryStyle";
+import { categoryShort } from "@/lib/categoryStyle";
 import { formatDateShort, formatMoney, plural } from "@/lib/format";
 import { DebtAct, NewCredit, Target } from "@/lib/statement/plan";
 
@@ -25,36 +25,26 @@ export const DEBT_TEXT: Record<DebtAct, string> = {
   borrow: "Занял",
   repay: "Вернул долг",
 };
-const DEBT_LOOK: Record<DebtAct, { emoji: string; color: string }> = {
-  lend: { emoji: "🫱", color: "#F57171" },
-  back: { emoji: "💸", color: "#59CC33" },
-  borrow: { emoji: "🫴", color: "#E1B321" },
-  repay: { emoji: "🤝", color: "#E1B321" },
-};
 
 export interface Look {
   text: string;
-  emoji: string;
-  color: string;
 }
 
-// Куда попадёт строка: подпись, эмодзи и цвет
+// Куда попадёт строка, словами
 export function targetLook(t: Target, state: AppState, credits: NewCredit[] = []): Look {
   if (t.kind === "op") {
-    const cs = categoryStyle(t.category, t.type);
-    return { text: categoryShort(t.category), emoji: cs.emoji, color: cs.color };
+    return { text: categoryShort(t.category) };
   }
   if (t.kind === "transfer" || t.kind === "join") {
-    const cs = categoryStyle("", "transfer");
-    return { text: state.accounts.find((a) => a.id === t.otherId)?.name ?? "Перевод", emoji: cs.emoji, color: cs.color };
+    return { text: state.accounts.find((a) => a.id === t.otherId)?.name ?? "Перевод" };
   }
   if (t.kind === "sub") {
     const rule = (state.recurring ?? []).find((r) => r.id === t.ruleId);
-    return { text: rule?.title || "Подписка", emoji: "📱", color: "#32AFD1" };
+    return { text: rule?.title || "Подписка" };
   }
-  if (t.kind === "credit") return { text: creditName(t.creditId, state, credits), emoji: "🏦", color: "#E1B321" };
-  if (t.kind === "debt") return { text: `${DEBT_TEXT[t.act]}, ${t.person}`, ...DEBT_LOOK[t.act] };
-  return { text: "Не учитывать", emoji: "✕", color: "#8E9BB4" };
+  if (t.kind === "credit") return { text: creditName(t.creditId, state, credits) };
+  if (t.kind === "debt") return { text: `${DEBT_TEXT[t.act]}, ${t.person}` };
+  return { text: "Не учитывать" };
 }
 
 export function creditName(id: string, state: AppState, credits: NewCredit[] = []): string {
@@ -65,11 +55,7 @@ export function TargetTag({ look, muted }: { look: Look; muted?: boolean }) {
   return (
     <span
       className={muted ? "badge badge-neutral max-w-[54%] shrink-0" : "cat-tag max-w-[54%] shrink-0"}
-      style={{ ["--cat" as string]: look.color }}
     >
-      <span aria-hidden className="mr-1">
-        {look.emoji}
-      </span>
       <span className="truncate">{look.text}</span>
     </span>
   );
@@ -87,9 +73,9 @@ export function sameTarget(a: Target | null, b: Target): boolean {
 
 export function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-card bg-inset px-2.5 py-2.5">
-      <div className="truncate text-[12px] text-dim">{label}</div>
-      <div className="num mt-0.5 truncate text-[15px]">{value}</div>
+    <div className="border-t border-line pt-2">
+      <div className="truncate text-[13px] text-dim">{label}</div>
+      <div className="mt-0.5 truncate text-[17px] font-extrabold tracking-[-0.02em]">{value}</div>
     </div>
   );
 }

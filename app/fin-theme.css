@@ -1,87 +1,51 @@
-/* Финансы. Тема приложения, единственный источник цветов, радиусов и движения.
-   Облик по референсу Copilot Money (замер 04.10.2026, docs/РАЗБОР-COPILOT.md) на
-   бренде ERG: шрифты Golos Text и Inter и синий акцент берутся из erg-tokens.css.
-   Смысловые цвета (доход, перерасход, внимание) разрешил Тимур 04.10.2026.
-   Значения Copilot помечены «Copilot», свои производные «своё» с причиной.
-   Тёмная тема включается атрибутом data-theme="dark" на <html>, см. lib/theme.ts. */
+/* Финансы. Тема приложения. Стиль ERG «Шариковая ручка», 27.12.2026, прежний облик Copilot и синий #2563EB сняты.
+   Краска одна по бумаге, свои цвета здесь не заводятся, только ссылки на роли из app/stil/erg.css.
+   Красный значит беда и просрочка, зелёный значит деньги пришли и оплачено. Всё остальное говорит степень закраски.
+   Ночной вид включает data-theme="dark" на <html>, роли внутри стиля меняются сами, см. lib/theme.ts.
+   Второй набор нужен блоку краски, внутри него роли другие, а переменные --fin-* иначе остались бы от листа. */
 
-:root {
-  color-scheme: light;
+:root,
+.erg-kraska {
+  --fin-bg: var(--erg-bg);
+  --fin-card: var(--erg-bg);
+  --fin-inset: var(--erg-surface-2);
+  --fin-ink: var(--erg-text);
+  --fin-ink-2: var(--erg-text);
+  --fin-dim: var(--erg-text-2);
+  --fin-line: var(--erg-hairline);
+  --fin-edge: var(--erg-hairline);
 
-  /* Основа светлой темы. Copilot светлая часть: фон F9FAFB→F6F7F9, карточки белые
-     с двойной мягкой тенью, текст 11263B, вторичный 7F8BA4 */
-  --fin-bg: #f6f7f9;
-  --fin-card: #ffffff;
-  --fin-card-img: none;
-  --fin-card-shadow: 0 0.48px 1.26px -1px rgba(0, 0, 0, 0.03),
-    0 4px 10.4px -2px rgba(0, 0, 0, 0.04);
-  /* своё: подложка строк, чипов и полей внутри белой карточки */
-  --fin-inset: #f2f4f7;
-  --fin-ink: #11263b;
-  /* своё: вторичный текст поярче подписи, между ink и dim */
-  --fin-ink-2: #3d5068;
-  --fin-dim: #7f8ba4;
-  --fin-line: rgba(17, 38, 59, 0.08);
-  --fin-edge: rgba(17, 38, 59, 0.18);
+  --fin-accent: var(--erg-accent);
+  --fin-accent-text: var(--erg-text);
+  --fin-accent-soft: var(--erg-surface-2);
+  --fin-accent-soft-text: var(--erg-text);
+  --fin-on-accent: var(--erg-on-accent);
 
-  /* Акцент. Синий ERG (#2563EB), у Copilot почти такой же #1C6CFF */
-  --fin-accent: var(--erg-blue-main);
-  --fin-accent-text: var(--erg-blue-main);
-  --fin-accent-soft: #eaf0fe;
-  --fin-accent-soft-text: var(--erg-blue-dark);
-  --fin-on-accent: #ffffff;
-
-  /* Смысл. Заливки Copilot (00CC4B, FF4433, FECE4C). Текстом на белом они
-     не читаются, поэтому для текста свои тёмные ступени с контрастом от 4,5 */
-  --fin-pos: #08873b;
-  --fin-pos-fill: #00cc4b;
-  --fin-pos-soft: rgba(0, 204, 75, 0.12);
-  --fin-neg: #d63a2f;
-  --fin-neg-fill: #ff4433;
-  --fin-neg-soft: rgba(255, 68, 51, 0.1);
-  --fin-warn: #a86a00;
-  --fin-warn-fill: #fece4c;
-  --fin-warn-soft: rgba(254, 206, 76, 0.24);
-  /* текст на заливке метки «меньше на» (Copilot: 11263B на 00CC4B) */
-  --fin-on-fill: #11263b;
-
-  /* Форма. Copilot: карточки 24, строки 12, метка 8, пилюли полностью круглые */
-  --fin-r-card: 24px;
-  --fin-r-row: 12px;
-  --fin-r-tag: 8px;
-  --fin-r-button: 16px;
-
-  /* Движение. Copilot: 0.4s, cubic-bezier(0.44, 0, 0.56, 1). Только opacity и transform */
-  --fin-dur: 0.4s;
-  --fin-ease: cubic-bezier(0.44, 0, 0.56, 1);
+  --fin-pos: var(--erg-success);
+  --fin-pos-fill: var(--erg-success);
+  --fin-pos-soft: var(--erg-surface-2);
+  --fin-neg: var(--erg-danger);
+  --fin-neg-fill: var(--erg-danger);
+  --fin-neg-soft: var(--erg-surface-2);
+  /* «скоро» говорит клетка у строки, слово остаётся краской */
+  --fin-warn: var(--erg-text);
+  --fin-warn-fill: var(--erg-accent);
+  --fin-warn-soft: var(--erg-surface-2);
+  --fin-on-fill: var(--erg-on-success);
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
+:root {
+  /* шрифты стиля. d крупные слова, t текст, m служебные знаки */
+  --t: var(--erg-font-text);
+  --d: var(--erg-font-display);
+  --m: var(--erg-font-text);
 
-  /* Copilot тёмная часть: фон 000814, карточки градиентом 00132E→001738 без
-     рамок и теней, текст белый 90%, вторичный 597CAA */
-  --fin-bg: #000814;
-  --fin-card: #00132e;
-  --fin-card-img: linear-gradient(160deg, #00132e 0%, #001738 100%);
-  --fin-card-shadow: none;
-  /* своё: внутренние строки на карточке чуть светлее, у Copilot 174482 при 4% */
-  --fin-inset: rgba(94, 133, 186, 0.1);
-  --fin-ink: rgba(255, 255, 255, 0.92);
-  --fin-ink-2: #b4c3d9;
-  --fin-dim: #597caa;
-  --fin-line: rgba(94, 133, 186, 0.16);
-  --fin-edge: rgba(94, 133, 186, 0.34);
+  /* углы прямые, круглый только шарик */
+  --fin-r-card: 0;
+  --fin-r-row: 0;
+  --fin-r-tag: 0;
+  --fin-r-button: 0;
 
-  /* синий текстом на тёмно-синем светлее, как роль accent-text ERG в тёмной теме */
-  --fin-accent-text: var(--erg-blue-bright);
-  --fin-accent-soft: rgba(37, 99, 235, 0.2);
-  --fin-accent-soft-text: #8fb2ff;
-
-  --fin-pos: #00cc4b;
-  --fin-pos-soft: rgba(0, 204, 75, 0.14);
-  --fin-neg: #ff4433;
-  --fin-neg-soft: rgba(255, 68, 51, 0.14);
-  --fin-warn: #fece4c;
-  --fin-warn-soft: rgba(254, 206, 76, 0.14);
+  --fin-dur: var(--erg-shtrih);
+  --fin-ease: var(--erg-krivaya);
 }

@@ -2,9 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { AppState } from "@/lib/types";
-import { categoryShort, categoryStyle } from "@/lib/categoryStyle";
+import { categoryShort } from "@/lib/categoryStyle";
 import { formatDateShort, formatMoney, plural } from "@/lib/format";
-import { accountColor } from "@/lib/accounts";
 import { currentBalance } from "@/lib/calc";
 import { BANK_NAME } from "@/lib/statement/core";
 import { applyBatch } from "@/lib/statement/apply";
@@ -54,7 +53,7 @@ export function Review(p: ReviewProps) {
   return (
     <div className="space-y-4">
       {p.errors.length > 0 && <FileErrors errors={p.errors} />}
-      <Card className="!p-5">
+      <Card className="!px-0 !py-4">
         {period && <div className="mb-2 text-[13px] text-dim">{cap(period)}</div>}
         {sum.adding > 0 ? (
           <div className="flex items-baseline gap-2">
@@ -86,7 +85,7 @@ export function Review(p: ReviewProps) {
       <Buckets {...p} />
 
       {sum.old > 0 && (
-        <Card className="!px-5 !py-4">
+        <Card className="!px-0 !py-4">
           <label className="flex cursor-pointer items-start justify-between gap-4">
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold">
@@ -154,7 +153,6 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
               aria-expanded={isOpen}
               className="flex w-full items-center gap-3 px-5 py-2.5 text-left active:bg-inset"
             >
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(x.accountId) }} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium">
                   {x.account.name}
@@ -163,7 +161,7 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
                 <span className="block text-[13px] leading-snug text-dim">{cap(note)}</span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="num block text-[15px]">{formatMoney(after.get(x.accountId) ?? 0)}</span>
+                <span className="block text-[16px] font-bold">{formatMoney(after.get(x.accountId) ?? 0)}</span>
                 <span className={`block text-[12px] ${st.closingKop === null ? "text-dim" : "text-pos"}`}>
                   {st.closingKop !== null ? "как в банке" : choices.balances?.[x.accountId] ? "с ваших слов" : "по операциям"}
                 </span>
@@ -193,7 +191,7 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
                         setOpen(null);
                       }}
                       aria-pressed={a.id === x.accountId}
-                      className={`min-h-[40px] px-3.5 text-[14px] font-medium ${a.id === x.accountId ? "chip-on" : "chip"}`}
+                      className={`min-h-[40px] px-3.5 text-[14px] font-medium ${a.id === x.accountId ? "k on chip" : "k chip"}`}
                     >
                       {a.name}
                     </button>
@@ -205,7 +203,7 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
                         onAccount(x.accountId, "new");
                         setOpen(null);
                       }}
-                      className="btn-tint min-h-[40px] px-3.5 text-[14px]"
+                      className="k btn-tint min-h-[40px] px-3.5 text-[14px]"
                     >
                       Новый счёт
                     </button>
@@ -236,7 +234,7 @@ function Balance({ value, typed, bank, onChange }: { value: number; typed: boole
     if (text && Number.isFinite(n)) onChange(Math.round(n * 100) / 100);
   }
   return (
-    <label className="mx-5 mb-2.5 flex items-center justify-between gap-3 rounded-card bg-inset px-3.5 py-2.5">
+    <label className="uved mb-2.5 flex items-center justify-between gap-3 px-3.5 py-2.5">
       <span className="min-w-0">
         <span className="block text-[14px] leading-snug">Сейчас на карте</span>
         <span className="block text-[12px] leading-snug text-dim">
@@ -258,7 +256,7 @@ function Balance({ value, typed, bank, onChange }: { value: number; typed: boole
             if (e.key === "Enter") e.currentTarget.blur();
           }}
           placeholder={pretty(value)}
-          className="field num min-h-[40px] w-[112px] !bg-[var(--fin-card)] px-2.5 text-right text-[16px]"
+          className="field min-h-[40px] w-[112px] !bg-[var(--fin-card)] px-2.5 text-right text-[16px]"
         />
         <span className="text-[14px] text-dim">₽</span>
       </span>
@@ -374,8 +372,6 @@ interface Bucket {
   key: string;
   title: string;
   note: string;
-  emoji: string;
-  color: string;
   rows: PlanRow[];
   kop: number;
 }
@@ -387,40 +383,26 @@ function bucketsOf(batch: Batch, choices: Choices): Bucket[] {
     const t = targetOf(r, choices);
     let key = "";
     let title = "";
-    let emoji = "";
-    let color = "";
     let note = "";
     if (t.kind === "op") {
-      const cs = categoryStyle(t.category, t.type);
       key = `${t.type}|${t.category}`;
       title = t.category;
       if (t.category === "Платёж по кредиту") note = "кредит не заведён";
-      emoji = cs.emoji;
-      color = cs.color;
     } else if (t.kind === "transfer" || t.kind === "join") {
-      const cs = categoryStyle("", "transfer");
       key = "transfer";
       title = "Между своими счетами";
-      emoji = cs.emoji;
-      color = cs.color;
     } else if (t.kind === "sub") {
       key = "sub";
       title = "Подписки";
       note = "закроются";
-      emoji = "📱";
-      color = "#32AFD1";
     } else if (t.kind === "credit") {
       key = "credit";
       title = "Платежи по кредитам";
-      emoji = "🏦";
-      color = "#E1B321";
     } else if (t.kind === "debt") {
       key = "debt";
       title = "Долги";
-      emoji = "🤝";
-      color = "#E1B321";
     }
-    const b = map.get(key) ?? { key, title, note, emoji, color, rows: [], kop: 0 };
+    const b = map.get(key) ?? { key, title, note, rows: [], kop: 0 };
     b.rows.push(r);
     b.kop += r.row.kop;
     map.set(key, b);
@@ -451,7 +433,7 @@ function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: R
 
   return (
     <Card className="!px-0 !pb-2 !pt-4">
-      <div className="px-5 pb-1 text-[15px] font-semibold">Как разложится</div>
+      <div className="zag px-5 pb-1">Как разложится</div>
       <p className="px-5 pb-1 text-[13px] text-dim">Нажмите, чтобы посмотреть и поправить</p>
       {buckets.map((b) => {
         const isOpen = open === b.key;
@@ -469,9 +451,6 @@ function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: R
               aria-expanded={isOpen}
               className="flex w-full items-center gap-3 px-5 py-2.5 text-left active:bg-inset"
             >
-              <span aria-hidden className="cat-tile h-10 w-10 shrink-0 text-[19px]" style={{ ["--cat" as string]: b.color }}>
-                {b.emoji}
-              </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium leading-snug">{b.title}</span>
                 <span className="block text-[13px] text-dim">
@@ -485,7 +464,7 @@ function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: R
               </span>
             </button>
             {isOpen && (
-              <div className="mx-3 mb-2 rounded-card bg-inset py-1">
+              <div className="uved mb-2 px-3 py-1">
                 {rows.slice(0, limit).map((r) => {
                   const t = targetOf(r, choices);
                   const fixed = isFixed(r);
@@ -527,7 +506,7 @@ function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: R
                                   onApart(r.row.key);
                                   setEditing(null);
                                 }}
-                                className="btn-tint min-h-[36px] shrink-0 px-3 text-[13px]"
+                                className="k btn-tint min-h-[36px] shrink-0 px-3 text-[13px]"
                               >
                                 Это разные
                               </button>
@@ -539,14 +518,14 @@ function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: R
                                   <button
                                     type="button"
                                     onClick={() => setSingle(false)}
-                                    className={`min-h-[36px] px-3 text-[13px] ${single ? "chip" : "chip-on"}`}
+                                    className={`min-h-[36px] px-3 text-[13px] ${single ? "k chip" : "k on chip"}`}
                                   >
                                     Все {size} отсюда
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setSingle(true)}
-                                    className={`min-h-[36px] px-3 text-[13px] ${single ? "chip-on" : "chip"}`}
+                                    className={`min-h-[36px] px-3 text-[13px] ${single ? "k on chip" : "k chip"}`}
                                   >
                                     Только эту
                                   </button>
@@ -621,7 +600,7 @@ function OnlyInApp({ batch, state }: { batch: Batch; state: AppState }) {
   const [open, setOpen] = useState(false);
   const list = batch.plans.flatMap((x: Plan) => x.onlyInApp.map((m) => ({ m, accountId: x.accountId })));
   return (
-    <Card className="!px-5 !py-4">
+    <Card className="!px-0 !py-4">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -672,23 +651,23 @@ export function AcceptBar({
   const links = rows.some((r) => r.status === "matched") || Object.keys(choices.balances ?? {}).length > 0;
   if (!n && !links) {
     return (
-      <div className="bar border-t border-line px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
-        <button type="button" onClick={onBack} className="btn-primary min-h-[52px] w-full text-[16px]">
+      <div className="list-niz px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+        <button type="button" onClick={onBack} className="k k--i btn-primary min-h-[52px] w-full text-[16px]">
           Понятно
         </button>
       </div>
     );
   }
   return (
-    <div className="bar border-t border-line px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+    <div className="list-niz px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
       {left > 0 && (
         <div className="mb-2 text-center text-[13px] text-dim">Без ответа {left}, это можно поправить и потом</div>
       )}
       <div className="flex gap-2.5">
-        <button type="button" onClick={onBack} className="btn-quiet min-h-[52px] px-5 text-[16px]">
+        <button type="button" onClick={onBack} className="k btn-quiet min-h-[52px] px-5 text-[16px]">
           Назад
         </button>
-        <button type="button" onClick={onAccept} className="btn-primary min-h-[52px] flex-1 text-[16px]">
+        <button type="button" onClick={onAccept} className="k k--i btn-primary min-h-[52px] flex-1 text-[16px]">
           {n ? `Добавить ${ops(n)}` : "Принять остаток"}
         </button>
       </div>

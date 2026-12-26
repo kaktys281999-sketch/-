@@ -1,19 +1,5 @@
 import { Account } from "./types";
 
-// Цвет-метка счёта по id. Фирменные цвета банков, нейтральный для остальных.
-const ACCOUNT_COLORS: Record<string, string> = {
-  yandex: "#FC3F1D",
-  sber: "#21A038",
-  tinkoff: "#FFDD2D",
-  cash: "#34C759",
-  alfa: "#EF3124",
-  "alfa-business": "#B5121B",
-};
-
-export function accountColor(id: string): string {
-  return ACCOUNT_COLORS[id] ?? "#94a3b8";
-}
-
 // Счета Альфа-Банка: дебетовая карта и отдельный расчётный счёт. Заведены по
 // просьбе владельца 01.10.2026, оба обычные (входят в «На руках»), остаток 0,
 // владелец выставит его сам.

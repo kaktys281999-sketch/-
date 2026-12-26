@@ -66,9 +66,9 @@ export function UpdatePrompt() {
           type="button"
           onClick={() => setDismissed(latest)}
           aria-label="Позже"
-          className="toast-close"
+          className="toast-close px-1 text-[20px] leading-none"
         >
-          ✕
+          ×
         </button>
       </div>
     </div>

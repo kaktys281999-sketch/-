@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "./erg-tokens.css";
-import "./erg-fonts.css";
+import "./stil/erg.css";
+import "./stil/klavishi.css";
 import "./fin-theme.css";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
@@ -17,9 +17,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  // Под тёмную тему по умолчанию. Скрипт темы перекрашивает под выбранную.
-  // Копия --fin-bg тёмной темы из app/fin-theme.css.
-  themeColor: "#000814",
+  // Лист. Скрипт темы перекрашивает под выбранную, копия роли --erg-bg из app/stil/erg.css
+  themeColor: "#f7f8fd",
 };
 
 export default function RootLayout({
@@ -36,6 +35,8 @@ export default function RootLayout({
         <PwaRegister />
         <StoreProvider>{children}</StoreProvider>
         <UpdatePrompt />
+        {/* ход клавиши и кадры заранее, общий файл стиля */}
+        <script src="/stil/klavishi.js" defer />
       </body>
     </html>
   );

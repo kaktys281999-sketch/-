@@ -51,15 +51,15 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
               onClick={() => setPrimaryAccount(a.id)}
               className={`px-3.5 py-2 text-[14px] font-medium transition ${
                 primaryId === a.id
-                  ? "chip-on"
-                  : "chip"
+                  ? "k on chip"
+                  : "k chip"
               }`}
             >
               {a.name}
             </button>
           ))}
         </div>
-        <p className="mt-1.5 px-1 text-[13px] text-dim">
+        <p className="mt-1.5 text-[13px] text-dim">
           Подставляется по умолчанию при добавлении операций и долгов.
         </p>
       </div>
@@ -76,7 +76,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
             <button
               type="button"
               onClick={onOpenStatement}
-              className="w-full border-b border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
+              className="slovo block w-full border-b border-line py-3 text-left text-[16px]"
             >
               Загрузить выписки банков (PDF)
             </button>
@@ -91,7 +91,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
                 "text/markdown;charset=utf-8"
               );
             }}
-            className="w-full py-3.5 text-center text-[17px] font-medium text-accent-text"
+            className="slovo block w-full py-3 text-left text-[16px]"
           >
             Скачать контекст для ИИ (MD)
           </button>
@@ -105,7 +105,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
+            className="slovo block w-full border-t border-line py-3 text-left text-[16px]"
           >
             Скачать операции (CSV)
           </button>
@@ -119,7 +119,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
+            className="slovo block w-full border-t border-line py-3 text-left text-[16px]"
           >
             Скачать долги (CSV)
           </button>
@@ -133,7 +133,7 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
                 "text/csv;charset=utf-8"
               );
             }}
-            className="w-full border-t border-line py-3.5 text-center text-[17px] font-medium text-accent-text"
+            className="slovo block w-full border-t border-line py-3 text-left text-[16px]"
           >
             Скачать кредиты (CSV)
           </button>
@@ -148,12 +148,12 @@ export function Settings({ onOpenStatement }: { onOpenStatement?: () => void }) 
                 resetAll();
               }
             }}
-            className="text-error w-full min-h-[52px] border-t border-line text-center text-[16px] font-semibold active:bg-bg"
+            className="k btn-quiet text-error mt-3 w-full"
           >
             Сбросить все данные
           </button>
         </Card>
-        <p className="mt-1.5 px-1 text-[13px] text-dim">
+        <p className="mt-1.5 text-[13px] text-dim">
           CSV открывается в Excel и Google Таблицах, удобно как резервная копия.
         </p>
       </div>
@@ -187,8 +187,8 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
   const chip = (active: boolean) =>
     `px-3 py-1.5 text-[13px] font-medium ${
       active
-        ? "chip-on"
-        : "chip"
+        ? "k on chip"
+        : "k chip"
     }`;
 
   function num(s: string) {
@@ -275,7 +275,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 onRename={(name) => renameAccount(a.id, name)}
               />
               <div className="shrink-0 text-right">
-                <div className="mb-1 text-[11px] uppercase text-dim">
+                <div className="mb-1 text-[13px] text-dim">
                   {a.kind === "credit_card" ? "Долг" : "Остаток"}
                 </div>
                 <NumberInput
@@ -368,7 +368,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 type="button"
                 disabled={!replacementAccount(a.id)}
                 onClick={() => handleDeleteAccount(a.id)}
-                className="btn-quiet min-h-[32px] px-3 text-[13px]"
+                className="k btn-quiet min-h-[32px] px-3 text-[13px]"
               >
                 Удалить
               </button>
@@ -484,7 +484,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
             <button
               type="submit"
               disabled={!canAddAccount}
-              className="btn-tint ml-auto min-h-[40px] shrink-0 px-4 text-[14px]"
+              className="k btn-tint ml-auto min-h-[40px] shrink-0 px-4 text-[14px]"
             >
               Добавить счёт
             </button>
@@ -495,7 +495,7 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                 type="checkbox"
                 checked={makePrimary}
                 onChange={(e) => setMakePrimary(e.target.checked)}
-                className="h-4 w-4 accent-accent"
+                className="k-kletka"
               />
               Сделать основным
             </label>
@@ -528,14 +528,14 @@ function AccountsCard({ fieldCls }: { fieldCls: string }) {
                   aria-label="Удалить перевод"
                   className="text-dim"
                 >
-                  ✕
+                  ×
                 </button>
               </span>
             </div>
           ))}
         </Card>
       )}
-      <p className="mt-1.5 px-1 text-[13px] text-dim">
+      <p className="mt-1.5 text-[13px] text-dim">
         Остаток это сверка с банком на сегодня. Операции, дописанные или
         исправленные задним числом, его уже не сдвигают. У кредитки вводится
         текущий долг, траты с неё увеличивают долг, а оплата проходит переводом
@@ -561,7 +561,7 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
           type="checkbox"
           checked={!!state.budgetRollover}
           onChange={(e) => setBudgetRollover(e.target.checked)}
-          className="h-5 w-5 shrink-0 accent-accent"
+          className="k-kletka"
         />
       </Card>
       <Card className="!p-0">
@@ -581,7 +581,7 @@ function BudgetsCard({ fieldCls }: { fieldCls: string }) {
           </div>
         ))}
       </Card>
-      <p className="mt-1.5 px-1 text-[13px] text-dim">
+      <p className="mt-1.5 text-[13px] text-dim">
         Месячный лимит расходов, 0 значит без лимита. Прогресс виден на «Сводке».
       </p>
     </div>
@@ -624,7 +624,7 @@ function ThemeCard() {
             type="button"
             onClick={() => choose(o.id)}
             className={`min-h-[40px] text-[14px] font-medium ${
-              theme === o.id ? "chip-on" : "chip"
+              theme === o.id ? "k on chip" : "k chip"
             }`}
           >
             {o.label}
@@ -637,7 +637,7 @@ function ThemeCard() {
 
 function SettingsTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="label mb-2 px-1">
+    <div className="label mb-2">
       {children}
     </div>
   );
@@ -656,7 +656,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
           одинаково на телефоне и на компьютере.
         </p>
         {!sync.url.trim() && (
-          <p className="mb-3 rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <p className="uved mb-3 px-3.5 py-2.5">
             Синхронизация не настроена, данные есть только на этом устройстве.
             Вставьте ссылку хаба вместе с токеном (…/exec?token=…) и нажмите
             «Синхронизировать сейчас».
@@ -678,7 +678,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
             type="checkbox"
             checked={sync.auto}
             onChange={(e) => setSyncConfig({ auto: e.target.checked })}
-            className="h-5 w-5 accent-accent"
+            className="k-kletka"
           />
         </label>
 
@@ -690,7 +690,7 @@ function SyncCard({ fieldCls }: { fieldCls: string }) {
             type="button"
             disabled={busy || !sync.url.trim()}
             onClick={() => void pullNow()}
-            className="btn-primary w-full text-[15px]"
+            className="k k--i btn-primary w-full text-[15px]"
           >
             Синхронизировать сейчас
           </button>

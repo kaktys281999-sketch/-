@@ -77,13 +77,13 @@ export function Debts() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <div className="text-[13px] text-dim">Мне должны</div>
-          <div className={`num mt-1 text-[22px] ${summary.owedToMe > 0 ? "text-pos" : ""}`}>
+          <div className={`num mt-2 text-[clamp(26px,8vw,44px)] leading-[0.85] ${summary.owedToMe > 0 ? "text-pos" : ""}`}>
             {formatMoney(summary.owedToMe)}
           </div>
         </Card>
         <Card>
           <div className="text-[13px] text-dim">Я должен</div>
-          <div className={`num mt-1 text-[22px] ${summary.iOwe > 0 ? "text-neg" : ""}`}>
+          <div className={`num mt-2 text-[clamp(26px,8vw,44px)] leading-[0.85] ${summary.iOwe > 0 ? "text-neg" : ""}`}>
             {formatMoney(summary.iOwe)}
           </div>
         </Card>
@@ -91,12 +91,12 @@ export function Debts() {
 
       {(summary.owedToMe > 0 || summary.iOwe > 0) && (
         <Card className="flex items-center justify-between">
-          <span className="text-[15px] font-medium">Сальдо</span>
+          <span className="label">Сальдо</span>
           <Money
             value={summary.net}
             colorPositive
             showPlus
-            className="text-[17px] font-semibold"
+            className="text-[18px] font-extrabold tracking-[-0.02em]"
           />
         </Card>
       )}
@@ -104,7 +104,7 @@ export function Debts() {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className="btn-primary w-full min-h-[52px] text-[16px]"
+        className="k k--i btn-primary w-full min-h-[52px] text-[16px]"
       >
         Добавить долг
       </button>
@@ -168,7 +168,7 @@ function DebtGroup({
 
   return (
     <div className="mb-4 break-inside-avoid">
-      <div className="mb-1.5 px-1 label">
+      <div className="mb-1.5 label">
         {title}
       </div>
       <Card className="!p-0">
@@ -187,10 +187,10 @@ function DebtGroup({
               } ${muted ? "opacity-60" : ""}`}
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="truncate text-[15px] font-medium">
+                <span className="truncate text-[16px] font-bold tracking-[-0.01em]">
                   {d.person || "Без имени"}
                 </span>
-                <span className="shrink-0 text-[15px] font-semibold">
+                <span className="shrink-0 text-[16px] font-bold tabular-nums">
                   {settled ? (
                     <span className="text-dim">погашен</span>
                   ) : (
@@ -292,7 +292,7 @@ function DebtForm({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="space-y-3">
-      <h2 className="px-1 text-xl font-bold tracking-tight">Новый долг</h2>
+      <h2 className="zag">Новый долг</h2>
       <Card>
         <form onSubmit={submit} className="space-y-5">
           {/* Направление */}
@@ -304,8 +304,8 @@ function DebtForm({ onClose }: { onClose: () => void }) {
                 onClick={() => setDirection(dir)}
                 className={`px-3 py-2.5 text-[14px] font-medium ${
                   direction === dir
-                    ? "chip-on"
-                    : "chip"
+                    ? "k on chip"
+                    : "k chip"
                 }`}
               >
                 {DIR_LABEL[dir]}
@@ -327,10 +327,10 @@ function DebtForm({ onClose }: { onClose: () => void }) {
               }}
               onWheel={(e) => e.currentTarget.blur()}
               placeholder="0"
-              className="w-auto max-w-[70%] bg-transparent text-center text-[44px] font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-dim"
+              className="num w-auto max-w-[80%] bg-transparent text-center text-[64px] leading-none outline-none placeholder:text-edge"
               required
             />
-            <span className="text-[34px] font-semibold text-dim">₽</span>
+            <span className="num text-[44px]">₽</span>
           </div>
 
           <div>
@@ -361,8 +361,8 @@ function DebtForm({ onClose }: { onClose: () => void }) {
                   onClick={() => setAccountId(a.id)}
                   className={`px-3.5 py-2 text-sm font-medium transition ${
                     accountId === a.id
-                      ? "chip-on"
-                      : "chip"
+                      ? "k on chip"
+                      : "k chip"
                   }`}
                 >
                   {a.name}
@@ -414,13 +414,13 @@ function DebtForm({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="btn-quiet flex-1 min-h-[52px] text-[16px]"
+              className="k btn-quiet flex-1 min-h-[52px] text-[16px]"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="btn-primary flex-[2] min-h-[52px] text-[16px]"
+              className="k k--i btn-primary flex-[2] min-h-[52px] text-[16px]"
             >
               Сохранить
             </button>
@@ -474,11 +474,11 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={onClose}
-          className="text-[15px] font-medium text-accent-text"
+          className="slovo text-[15px]"
         >
           ‹ Назад
         </button>
@@ -487,7 +487,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
 
       {/* Шапка */}
       <Card>
-        <div className="text-[15px] font-semibold">{debt.person || "Без имени"}</div>
+        <div className="zag">{debt.person || "Без имени"}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {settled ? (
             <span className="text-pos">Погашен</span>
@@ -557,7 +557,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
             <button
               type="button"
               onClick={addPayment}
-              className="btn-primary shrink-0 px-4 text-[15px]"
+              className="k k--i btn-primary shrink-0 px-4 text-[15px]"
             >
               Внести
             </button>
@@ -570,8 +570,8 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
                 onClick={() => setPayAccount(a.id)}
                 className={`px-3 py-1.5 text-[13px] font-medium ${
                   payAccount === a.id
-                    ? "chip-on"
-                    : "chip"
+                    ? "k on chip"
+                    : "k chip"
                 }`}
               >
                 {a.name}
@@ -586,7 +586,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
           <button
             type="button"
             onClick={() => settleDebt(debt.id, payAccount)}
-            className="btn-tint mt-3 w-full text-[15px]"
+            className="k btn-tint mt-3 w-full text-[15px]"
           >
             Погасить полностью ({formatMoney(out)})
           </button>
@@ -596,7 +596,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
       {/* История возвратов */}
       {debt.payments.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 label">
+          <div className="mb-1.5 label">
             Возвраты
           </div>
           <Card className="!p-0">
@@ -622,7 +622,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
                       aria-label="Удалить возврат"
                       className="text-dim"
                     >
-                      ✕
+                      ×
                     </button>
                   </span>
                 </div>
@@ -641,7 +641,7 @@ function DebtDetail({ debt, onClose }: { debt: Debt; onClose: () => void }) {
               onClose();
             }
           }}
-          className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
+          className="k btn-quiet text-error mt-3 w-full"
         >
           Удалить долг
         </button>

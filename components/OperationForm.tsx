@@ -19,14 +19,12 @@ import {
   rememberedDateFor,
   findRecentDuplicate,
 } from "@/lib/draft";
-import { accountColor } from "@/lib/accounts";
-import { categoryStyle } from "@/lib/categoryStyle";
 
 const chipCls = (active: boolean) =>
   `px-3.5 py-2 text-sm font-medium transition ${
     active
-      ? "chip-on"
-      : "chip"
+      ? "k on chip"
+      : "k chip"
   }`;
 
 // Дата «вчера» в ISO
@@ -300,10 +298,10 @@ export function OperationForm({
           }}
           placeholder="0"
           autoFocus={!initial}
-          className="num w-auto max-w-[80%] bg-transparent text-center text-[52px] leading-none outline-none placeholder:text-edge"
+          className="num w-auto max-w-[80%] bg-transparent text-center text-[64px] leading-none outline-none placeholder:text-edge"
           required
         />
-        <span className="font-display text-[40px] font-bold text-dim">₽</span>
+        <span className="num text-[44px]">₽</span>
       </div>
       {error && (
         <p className="text-error -mt-3 text-center text-[13px] font-medium">
@@ -329,7 +327,7 @@ export function OperationForm({
                 return { ...d, amount: String(next) };
               });
             }}
-            className="chip min-h-[36px] px-3.5 text-[13px] font-medium tabular-nums"
+            className="k chip min-h-[36px] px-3.5 text-[13px] font-medium tabular-nums"
           >
             +{q}
           </button>
@@ -348,8 +346,8 @@ export function OperationForm({
               onClick={() => handleTypeChange(t.type)}
               className={`px-3 py-2.5 text-[14px] font-medium ${
                 draft.type === t.type
-                  ? "chip-on"
-                  : "chip"
+                  ? "k on chip"
+                  : "k chip"
               }`}
             >
               {t.label}
@@ -363,17 +361,15 @@ export function OperationForm({
         <label className={labelCls}>Категория</label>
         <div className="flex flex-wrap gap-2">
           {sortedCategories.map((c) => {
-            const cs = categoryStyle(c.name, draft.type);
             const on = draft.category === c.name;
             return (
               <button
                 type="button"
                 key={c.name}
                 onClick={() => setDraft((d) => ({ ...d, category: c.name }))}
-                className={`px-3.5 py-2 text-sm font-medium transition ${on ? "chip-cat-on" : "chip"}`}
-                style={{ ["--cat" as string]: cs.color }}
+                className={`px-3.5 py-2 text-sm font-medium transition ${on ? "k on chip" : "k chip"}`}
               >
-                <span aria-hidden>{cs.emoji}</span> {c.name}
+                {c.name}
               </button>
             );
           })}
@@ -395,10 +391,6 @@ export function OperationForm({
                 draft.accountId === a.id
               )}`}
             >
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: accountColor(a.id) }}
-              />
               {a.name}
             </button>
           ))}
@@ -420,10 +412,6 @@ export function OperationForm({
                     draft.toAccountId === a.id
                   )}`}
                 >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: accountColor(a.id) }}
-                  />
                   {a.name}
                 </button>
               ))}
@@ -434,7 +422,7 @@ export function OperationForm({
       {fromCreditCard &&
         draft.type !== "income" &&
         draft.type !== "transfer" && (
-          <p className="rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <p className="uved px-3.5 py-2.5">
             Долг по карте станет {formatMoney(fromDebtAfter)} ·{" "}
             {onHandDrop > 0
               ? `На руках уменьшится на ${formatMoney(onHandDrop)} (переплата)`
@@ -446,7 +434,7 @@ export function OperationForm({
         )}
 
       {draft.type === "transfer" && fromCreditCard && (
-        <p className="rounded-control bg-warn-soft px-3.5 py-2.5 text-[13px] text-ink">
+        <p className="uved px-3.5 py-2.5">
           Перевод с кредитки: долг станет{" "}
           {formatMoney(fromDebtAfter)}
           {(fromAccount.creditLimit ?? 0) > 0
@@ -456,7 +444,7 @@ export function OperationForm({
       )}
 
       {draft.type === "transfer" && toCreditCard && (
-        <p className="rounded-control bg-accent-soft px-3.5 py-2.5 text-[13px] text-accent-soft-text">
+        <p className="uved px-3.5 py-2.5">
           Оплата карты уменьшит долг до{" "}
           {formatMoney(Math.max(0, toCardDebt - draftAmount))}
           {toOverpayAfter > 0
@@ -521,14 +509,14 @@ export function OperationForm({
           <button
             type="button"
             onClick={onCancel}
-            className="btn-quiet flex-1 min-h-[52px] text-[16px]"
+            className="k btn-quiet flex-1 min-h-[52px] text-[16px]"
           >
             Отмена
           </button>
         )}
         <button
           type="submit"
-          className="btn-primary flex-[2] min-h-[52px] text-[16px]"
+          className="k k--i btn-primary flex-[2] min-h-[52px] text-[16px]"
         >
           {submitLabel}
         </button>

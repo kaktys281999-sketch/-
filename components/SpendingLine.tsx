@@ -4,11 +4,10 @@ import { AppState } from "@/lib/types";
 import { cumulativeSpending } from "@/lib/calc";
 import { formatMoney, monthLabel, shiftMonth } from "@/lib/format";
 
-// Главная карточка «Сводки», как Monthly spending в Copilot Money: крупно
-// потрачено, ниже прошлый месяц к тому же числу, линия накопленных трат против
-// прошлого месяца пунктиром. Пока тратите меньше, чем к этому дню в прошлом
-// месяце, линия зелёная, больше красная. В конце метка «меньше на …» или
-// «больше на …» (у Copilot «$125 under»).
+// Главное на «Сводке», лежит на краске. Крупно потрачено, ниже прошлый месяц
+// к тому же числу. Площадь под линией закрашена ручкой, это и есть траты,
+// прошлый месяц идёт пунктиром. У шарика метка «меньше на …» зелёным словом
+// или «больше на …» красным.
 
 const W = 320;
 const H = 132;
@@ -58,18 +57,15 @@ export function SpendingLine({
     .map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v ?? 0).toFixed(1)}`)
     .join(" ");
 
-  // Цвет линии по дням: в пределах прошлого месяца зелёный, сверх него красный.
-  // Без прошлого месяца сравнивать не с чем, линия синяя.
-  const stops = cur.slice(0, lastIdx + 1).map((v, i) => ({
-    offset: lastIdx > 0 ? i / lastIdx : 0,
-    color: !hasPrev
-      ? "var(--fin-accent-text)"
-      : (v ?? 0) <= prev[i]
-        ? "var(--fin-pos-fill)"
-        : "var(--fin-neg-fill)",
-  }));
-  const endColor = stops.length ? stops[stops.length - 1].color : "var(--fin-accent-text)";
-  const gradId = `spend-${month}`;
+  // Площадь под линией закрашена ручкой, это и есть потраченное. Прошлый месяц только пунктиром.
+  // Больше или меньше прошлого говорит метка у шарика, красным или зелёным словом
+  const px = (i: number) => `${((x(i) / W) * 100).toFixed(2)}%`;
+  const py = (v: number) => `${((y(v) / H) * 100).toFixed(2)}%`;
+  const ploshchad = `polygon(${[
+    ...cur.slice(0, lastIdx + 1).map((v, i) => `${px(i)} ${py(v ?? 0)}`),
+    `${px(Math.max(lastIdx, 0))} 100%`,
+    "0% 100%",
+  ].join(",")})`;
 
   const endX = lastIdx >= 0 ? (x(lastIdx) / W) * 100 : 0;
   const endY = lastIdx >= 0 ? (y(spent) / H) * 100 : 0;
@@ -77,19 +73,19 @@ export function SpendingLine({
   const dayNum = lastIdx + 1;
 
   return (
-    <div className="card overflow-hidden md:col-span-2">
-      <div className="px-5 pt-5">
+    <div className="erg-kraska -mx-4 overflow-hidden md:col-span-2 md:mx-0">
+      <div className="px-4 pt-4 md:px-6 md:pt-5">
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold">Траты за месяц</span>
+          <span className="zag">Траты за месяц</span>
           {onOpen && (
-            <button type="button" onClick={onOpen} className="text-[15px] font-medium text-dim">
-              Операции ›
+            <button type="button" onClick={onOpen} className="slovo text-[14px]">
+              Операции
             </button>
           )}
         </div>
-        <div className="mt-4 text-center">
-          <div className="num text-[40px] leading-none">{formatMoney(spent)}</div>
-          <div className="mt-2 text-[14px] text-dim">
+        <div className="mt-5">
+          <div className="num text-[clamp(54px,16vw,92px)] leading-[0.8]">{formatMoney(spent)}</div>
+          <div className="mt-3.5 text-[14px] text-dim">
             {notStarted
               ? `${monthLabel(month)} ещё не начался`
               : hasPrev
@@ -99,28 +95,21 @@ export function SpendingLine({
         </div>
       </div>
 
-      <div className="relative mx-4 mt-2 h-[132px]">
+      <div className="relative mt-5 h-[148px] md:h-[190px]">
+        {lastIdx > 0 && <div className="shtrih-ploshchad absolute inset-0" style={{ clipPath: ploshchad }} aria-hidden />}
         <svg
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           className="absolute inset-0 h-full w-full"
           aria-hidden
         >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2={x(Math.max(lastIdx, 0))} y2="0" gradientUnits="userSpaceOnUse">
-              {stops.map((s, i) => (
-                <stop key={i} offset={s.offset} stopColor={s.color} />
-              ))}
-            </linearGradient>
-          </defs>
           {hasPrev && (
             <path
               d={prevPath}
               fill="none"
               stroke="var(--fin-dim)"
-              strokeOpacity="0.55"
-              strokeWidth="1.5"
-              strokeDasharray="3 4"
+              strokeWidth="2"
+              strokeDasharray="2 5"
               vectorEffect="non-scaling-stroke"
             />
           )}
@@ -128,8 +117,8 @@ export function SpendingLine({
             <path
               d={curPath}
               fill="none"
-              stroke={lastIdx > 0 ? `url(#${gradId})` : endColor}
-              strokeWidth="2.5"
+              stroke="currentColor"
+              strokeWidth="3"
               strokeLinejoin="round"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
@@ -140,8 +129,8 @@ export function SpendingLine({
         {lastIdx >= 0 && (
           <>
             <span
-              className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-[3px] ring-[var(--fin-card)]"
-              style={{ left: `${endX}%`, top: `${endY}%`, background: endColor }}
+              className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-[4px] ring-[var(--fin-card)]"
+              style={{ left: `${endX}%`, top: `${endY}%` }}
             />
             {hasPrev && diff !== 0 && (
               <span
@@ -151,7 +140,7 @@ export function SpendingLine({
                   // метка не вылезает из карточки: у левого края встаёт правее точки,
                   // у правого левее, в середине по центру над ней
                   left: `${endX}%`,
-                  transform: `translate(${endX < 25 ? "-14px" : endX > 70 ? "calc(-100% + 14px)" : "-50%"}, calc(-100% - 12px))`,
+                  transform: `translate(${endX < 25 ? "-14px" : endX > 70 ? "calc(-100% + 14px)" : "-50%"}, calc(-100% - 15px))`,
                 }}
               >
                 {under ? "меньше" : "больше"} на {formatMoney(Math.abs(diff))}
@@ -161,7 +150,7 @@ export function SpendingLine({
         )}
       </div>
 
-      <div className="flex justify-between px-4 pb-4 pt-1 font-mono text-[10px] text-dim">
+      <div className="flex justify-between px-4 pb-3 pt-2 text-[13px] text-dim md:px-6">
         <span>1</span>
         <span>{Math.ceil(days / 2)}</span>
         <span>{days}</span>

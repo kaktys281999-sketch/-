@@ -21,8 +21,8 @@ export default function Error({
   }
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="font-display text-[22px] font-bold tracking-[-0.01em]">Что-то пошло не так</div>
+    <div className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center gap-4 px-6">
+      <div className="font-display text-[34px] font-extrabold leading-none tracking-[-0.03em]">Что-то пошло не так</div>
       <p className="text-[15px] text-dim">
         Экран не смог открыться. Ваши операции и счета на месте, они хранятся
         отдельно и не пострадали.
@@ -34,14 +34,14 @@ export default function Error({
         <button
           type="button"
           onClick={reset}
-          className="btn-primary w-full min-h-[52px] text-[16px]"
+          className="k k--i btn-primary w-full min-h-[52px] text-[16px]"
         >
           Попробовать снова
         </button>
         <button
           type="button"
           onClick={resetFormMemory}
-          className="btn-quiet w-full min-h-[52px] text-[16px]"
+          className="k btn-quiet w-full min-h-[52px] text-[16px]"
         >
           Сбросить память формы и перезагрузить
         </button>

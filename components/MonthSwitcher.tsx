@@ -2,8 +2,8 @@
 
 import { monthKey, monthLabel, shiftMonth } from "@/lib/format";
 
-// Переключатель месяца компактной пилюлей, как контролы Copilot: стрелки по
-// краям, месяц посередине, «к текущему» тоном под ним.
+// Месяц крупным словом слева, стрелки клавишами справа. Из другого месяца
+// обратно возвращает «к сегодня».
 export function MonthSwitcher({
   value,
   onChange,
@@ -14,11 +14,11 @@ export function MonthSwitcher({
   const current = monthKey(new Date());
   const isCurrent = value === current;
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="flex items-center gap-1.5 pt-1">
       <button
         type="button"
         onClick={() => onChange(shiftMonth(value, -1))}
-        className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-dim active:bg-inset"
+        className="k btn-tint odin order-2"
         aria-label="Предыдущий месяц"
       >
         ‹
@@ -27,16 +27,16 @@ export function MonthSwitcher({
         type="button"
         onClick={() => !isCurrent && onChange(current)}
         disabled={isCurrent}
-        className="tab-on min-h-[40px] px-5 font-display text-[16px] font-bold tracking-[-0.01em] disabled:cursor-default"
+        className="order-1 mr-auto text-left font-display text-[27px] font-extrabold leading-[1.1] tracking-[-0.03em] disabled:cursor-default"
         title={isCurrent ? undefined : "К текущему месяцу"}
       >
         {monthLabel(value)}
-        {!isCurrent && <span className="ml-2 font-sans text-[12px] font-semibold text-accent-text">к сегодня</span>}
+        {!isCurrent && <span className="slovo ml-3 font-sans text-[14px] tracking-normal">к сегодня</span>}
       </button>
       <button
         type="button"
         onClick={() => onChange(shiftMonth(value, 1))}
-        className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-dim active:bg-inset"
+        className="k btn-tint odin order-3"
         aria-label="Следующий месяц"
       >
         ›

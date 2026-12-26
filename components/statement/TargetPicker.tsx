@@ -65,7 +65,6 @@ export function TargetPicker({
   const [form, setForm] = useState(false);
 
   const chip = (t: Target, text: string, key: string) => {
-    const look = targetLook(t, state, credits);
     const on = sameTarget(value, t);
     return (
       <button
@@ -73,10 +72,9 @@ export function TargetPicker({
         type="button"
         onClick={() => onPick(t)}
         aria-pressed={on}
-        className={`min-h-[40px] max-w-full truncate px-3.5 text-[14px] font-medium ${on ? "chip-cat-on" : "chip"}`}
-        style={{ ["--cat" as string]: look.color }}
+        className={`min-h-[40px] max-w-full truncate px-3.5 text-[14px] font-medium ${on ? "k on chip" : "k chip"}`}
       >
-        <span aria-hidden>{look.emoji}</span> {text}
+        {text}
       </button>
     );
   };
@@ -115,7 +113,7 @@ export function TargetPicker({
           type="button"
           onClick={() => setForm((v) => !v)}
           aria-expanded={form}
-          className="btn-tint min-h-[40px] px-3.5 text-[14px]"
+          className="k btn-tint min-h-[40px] px-3.5 text-[14px]"
         >
           Новый кредит
         </button>,
@@ -202,7 +200,7 @@ function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: strin
   }
   const field = "field mt-1 min-h-[44px] w-full !bg-[var(--fin-card)] px-3 text-[16px]";
   return (
-    <div className="space-y-2.5 rounded-card bg-inset p-3">
+    <div className="space-y-2.5 border-t border-line pt-3">
       <label className="block text-[13px] text-dim">
         Название
         <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
@@ -226,7 +224,7 @@ function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: strin
           {error}
         </p>
       )}
-      <button type="button" onClick={save} className="btn-primary min-h-[44px] w-full text-[15px]">
+      <button type="button" onClick={save} className="k k--i btn-primary min-h-[44px] w-full text-[15px]">
         Завести кредит
       </button>
     </div>

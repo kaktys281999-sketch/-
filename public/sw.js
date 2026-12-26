@@ -4,15 +4,13 @@
 // /version.json?t=… (каждая проверка обновления оседала отдельной записью).
 // v7: оформление ERG, шрифты своим сервером (public/fonts). Их адреса лежат
 // в CSS, а не в HTML, поэтому кладём их в кеш списком.
-const CACHE = "finance-shell-v7";
+// v8: стиль ERG «Шариковая ручка», шрифты и кадры клавиш в /stil.
+const CACHE = "finance-shell-v8";
 const FONTS = [
-  "/fonts/golos-text-cyrillic.woff2",
-  "/fonts/golos-text-latin.woff2",
-  "/fonts/inter-cyrillic.woff2",
-  "/fonts/inter-latin.woff2",
-  "/fonts/inter-rub.woff2",
-  "/fonts/jetbrains-mono-cyrillic.woff2",
-  "/fonts/jetbrains-mono-latin.woff2",
+  "/stil/shrifty/martian.woff2",
+  "/stil/shrifty/flexw.woff2",
+  "/stil/klavishi.js",
+  ...["kl-white", "kl-ink", "kl-inkn", "ru-ink", "ru-inkn"].flatMap((v) => [0, 1, 2, 3].map((i) => `/stil/kl/${v}-${i}.webp`)),
 ];
 
 // Служебные адреса: проверка версии и страницы PIN-шлюза nginx. Их всегда

@@ -114,7 +114,7 @@ export function Subscriptions() {
             type="button"
             onClick={() => setMode(m)}
             className={`min-h-[40px] text-[14px] font-medium ${
-              mode === m ? "chip-on" : "chip"
+              mode === m ? "k on chip" : "k chip"
             }`}
           >
             {label}
@@ -163,19 +163,19 @@ function SubsContent({
     <div className="space-y-4">
       {/* Статистика */}
       <div className="grid grid-cols-3 gap-2">
-        <Card className="!px-3">
+        <Card className="!px-0 !pt-3">
           <div className="text-[13px] text-dim">В месяц</div>
-          <div className="num mt-1 text-[17px] leading-tight">{formatMoney(monthly)}</div>
+          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em]">{formatMoney(monthly)}</div>
         </Card>
-        <Card className="!px-3">
+        <Card className="!px-0 !pt-3">
           <div className="text-[13px] text-dim">В год</div>
-          <div className="num mt-1 text-[17px] leading-tight">
+          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em]">
             {formatMoney(monthly * 12)}
           </div>
         </Card>
-        <Card className="!px-3">
+        <Card className="!px-0 !pt-3">
           <div className="text-[13px] text-dim">Оплачено</div>
-          <div className="num mt-1 text-[17px] leading-tight text-pos">
+          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em] text-pos">
             {formatMoney(spent)}
           </div>
         </Card>
@@ -184,7 +184,7 @@ function SubsContent({
       <button
         type="button"
         onClick={() => onAdd({})}
-        className="btn-primary w-full min-h-[52px] text-[16px]"
+        className="k k--i btn-primary w-full min-h-[52px] text-[16px]"
       >
         Добавить подписку
       </button>
@@ -202,7 +202,7 @@ function SubsContent({
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px] font-medium">
+                  <div className="truncate text-[16px] font-bold tracking-[-0.01em]">
                     {s.note || s.category}
                   </div>
                   <div className="truncate text-[13px] text-dim">
@@ -213,14 +213,14 @@ function SubsContent({
                 <button
                   type="button"
                   onClick={() => onAdd(s)}
-                  className="btn-tint shrink-0 min-h-[36px] px-3.5 text-[14px]"
+                  className="k btn-tint shrink-0 min-h-[36px] px-3.5 text-[14px]"
                 >
                   Добавить
                 </button>
               </div>
             ))}
           </Card>
-          <p className="mt-1.5 px-1 text-[13px] text-dim">
+          <p className="mt-1.5 text-[13px] text-dim">
             Найдено по повторяющимся одинаковым тратам в разных месяцах.
           </p>
         </div>
@@ -251,7 +251,7 @@ function SubsContent({
                   onClick={() => onOpen(s.rule.id)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="truncate text-[15px] font-medium">
+                  <div className="truncate text-[16px] font-bold tracking-[-0.01em]">
                     {s.rule.title || s.rule.category}
                   </div>
                   <div className="truncate text-[13px] text-dim">
@@ -263,14 +263,14 @@ function SubsContent({
                   <span className="shrink-0 text-[13px] text-dim">выключена</span>
                 ) : s.paid ? (
                   <span className="badge badge-pos shrink-0">
-                    оплачено ✓
+                    оплачено
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onPay(s.rule.id)}
                     className={`min-h-[36px] shrink-0 px-3.5 text-[14px] ${
-                      s.due ? "btn-tint" : "btn-ghost"
+                      s.due ? "k btn-tint" : "btn-ghost"
                     }`}
                   >
                     Оплатить…
@@ -287,7 +287,7 @@ function SubsContent({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 label">
+    <div className="mb-1.5 label">
       {children}
     </div>
   );
@@ -369,13 +369,13 @@ function SubForm({
   const chip = (active: boolean) =>
     `px-3 py-1.5 text-[13px] font-medium transition ${
       active
-        ? "chip-on"
-        : "chip"
+        ? "k on chip"
+        : "k chip"
     }`;
 
   return (
     <div className="space-y-3">
-      <h2 className="px-1 text-xl font-bold tracking-tight">Новая подписка</h2>
+      <h2 className="zag">Новая подписка</h2>
       <Card>
         <div className="space-y-4">
           <div>
@@ -463,7 +463,7 @@ function SubForm({
                 type="checkbox"
                 checked={paidThisMonth}
                 onChange={(e) => setPaidOverride(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+                className="k-kletka"
               />
               <span>
                 За {monthLabel(thisMonth).toLowerCase()} уже оплачено, начать
@@ -487,14 +487,14 @@ function SubForm({
             <button
               type="button"
               onClick={onClose}
-              className="btn-quiet flex-1 min-h-[52px] text-[16px]"
+              className="k btn-quiet flex-1 min-h-[52px] text-[16px]"
             >
               Отмена
             </button>
             <button
               type="button"
               onClick={submit}
-              className="btn-primary flex-[2] min-h-[52px] text-[16px]"
+              className="k k--i btn-primary flex-[2] min-h-[52px] text-[16px]"
             >
               Сохранить
             </button>
@@ -553,25 +553,25 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={onClose}
-          className="text-[15px] font-medium text-accent-text"
+          className="slovo text-[15px]"
         >
           ‹ Назад
         </button>
         <button
           type="button"
           onClick={() => setEditing((e) => !e)}
-          className="text-[15px] font-medium text-accent-text"
+          className="slovo text-[15px]"
         >
           {editing ? "Готово" : "Изменить"}
         </button>
       </div>
 
       <Card>
-        <div className="text-[15px] font-semibold">{rule.title || rule.category}</div>
+        <div className="zag">{rule.title || rule.category}</div>
         <div className="mt-1 text-[34px] font-bold leading-none tracking-tight">
           {formatMoney(rule.amount)}
         </div>
@@ -625,8 +625,8 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                 onClick={() => setPayAccount(a.id)}
                 className={`px-3 py-1.5 text-[13px] font-medium ${
                   payAccount === a.id
-                    ? "chip-on"
-                    : "chip"
+                    ? "k on chip"
+                    : "k chip"
                 }`}
               >
                 {a.name}
@@ -644,7 +644,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
             <button
               type="button"
               onClick={pay}
-              className="btn-primary flex-[2] text-[15px]"
+              className="k k--i btn-primary flex-[2] text-[15px]"
             >
               {paid ? "Сохранить сумму" : "Оплатить"}
             </button>
@@ -652,7 +652,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               <button
                 type="button"
                 onClick={() => unpaySubscription(rule.id, month)}
-                className="btn-quiet text-error flex-1 text-[15px]"
+                className="k btn-quiet text-error flex-1 text-[15px]"
               >
                 Отменить
               </button>
@@ -715,8 +715,8 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                     onClick={() => updateRecurring(rule.id, { accountId: a.id })}
                     className={`px-3 py-1.5 text-[13px] font-medium ${
                       rule.accountId === a.id
-                        ? "chip-on"
-                        : "chip"
+                        ? "k on chip"
+                        : "k chip"
                     }`}
                   >
                     {a.name}
@@ -732,7 +732,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
                 onChange={(e) =>
                   updateRecurring(rule.id, { active: e.target.checked })
                 }
-                className="h-5 w-5 accent-accent"
+                className="k-kletka"
               />
             </label>
           </div>
@@ -742,7 +742,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
       {/* История оплат */}
       {history.length > 0 && (
         <div>
-          <div className="mb-1.5 px-1 label">
+          <div className="mb-1.5 label">
             История оплат
           </div>
           <Card className="!p-0">
@@ -773,7 +773,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
               onClose();
             }
           }}
-          className="text-error w-full min-h-[52px] rounded-block text-center text-[16px] font-semibold active:bg-bg"
+          className="k btn-quiet text-error mt-3 w-full"
         >
           Удалить подписку
         </button>

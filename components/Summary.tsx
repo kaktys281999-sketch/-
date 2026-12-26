@@ -44,7 +44,8 @@ import { Card, Money, Sparkline } from "./ui";
 import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
 import { SpendingLine } from "./SpendingLine";
-import { accountColor } from "@/lib/accounts";
+import { dueLevel } from "@/lib/stepen";
+import { Kletka } from "./Kletka";
 import { Account } from "@/lib/types";
 
 // После стольких дней без записей «Сводка» предлагает загрузить выписку
@@ -280,13 +281,13 @@ export function Summary({
           «не тот адрес»: другое устройство или установленная иконка показывали
           свои, чужие цифры. */}
       {!sync.url.trim() && (
-        <div className="rounded-block bg-warn-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+        <div className="uved p-4 md:col-span-2">
           Синхронизация не настроена, здесь только данные этого устройства.
           Вставьте ссылку хаба с токеном в «Настройки → Синхронизация».
         </div>
       )}
       {sync.url.trim() && syncState.status === "error" && (syncState.failures ?? 1) >= 2 && (
-        <div className="rounded-block bg-neg-soft p-4 text-[14px] leading-relaxed text-ink md:col-span-2">
+        <div className="uved uved--beda p-4 md:col-span-2">
           Не удалось синхронизироваться. {syncState.message}. Изменения сохранены
           на этом устройстве и уйдут в таблицу при следующей удачной попытке.
         </div>
@@ -305,33 +306,33 @@ export function Summary({
               {silentDays} {plural(silentDays, ["день", "дня", "дней"])} без записей закроют выписки банков
             </span>
           </span>
-          <button type="button" onClick={onOpenStatement} className="btn-primary shrink-0 px-4 text-[15px]">
+          <button type="button" onClick={onOpenStatement} className="k k--i btn-primary shrink-0 px-4 text-[15px]">
             Загрузить
           </button>
         </div>
       )}
 
-      {/* Главная карточка, как Monthly spending в Copilot */}
+      {/* Главное, траты месяца на краске */}
       <SpendingLine state={state} month={month} today={today} onOpen={onOpenOperations} />
 
       {/* Позиция и деньги на руках парой карточек */}
       <div className="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
-        <div className="card p-4">
-          <div className="text-[13px] text-dim">Реальная позиция</div>
-          <div className={`num mt-1.5 text-[22px] leading-tight ${position < 0 ? "text-neg" : ""}`}>
+        <div className="card pt-3">
+          <div className="label">Реальная позиция</div>
+          <div className={`num mt-2 text-[clamp(27px,8vw,46px)] leading-[0.85] ${position < 0 ? "text-neg" : ""}`}>
             {formatMoney(position)}
           </div>
-          <div className="mt-1 text-[12px] text-dim">с кредитами и долгами</div>
+          <div className="mt-2 text-[13px] text-dim">с кредитами и долгами</div>
         </div>
-        <div className="card p-4">
-          <div className="text-[13px] text-dim">На руках</div>
-          <div className="num mt-1.5 text-[22px] leading-tight">{formatMoney(onHand)}</div>
-          <div className="mt-1 text-[12px] text-dim">на счетах и переплата</div>
+        <div className="card pt-3">
+          <div className="label">На руках</div>
+          <div className="num mt-2 text-[clamp(27px,8vw,46px)] leading-[0.85]">{formatMoney(onHand)}</div>
+          <div className="mt-2 text-[13px] text-dim">на счетах и переплата</div>
         </div>
       </div>
 
-      {/* Напоминания с действием: подписки, кредиты, долги, кредитки. Карточкой
-          списком, как Transactions to review в Copilot */}
+      {/* Напоминания с действием: подписки, кредиты, долги, кредитки. Клетка
+          у строки говорит, сколько осталось до срока */}
       {reminders.length > 0 && (
         <div className="space-y-3 md:col-span-2">
           {activeReminder && (
@@ -349,25 +350,20 @@ export function Summary({
             <CardHeader title="Скоро платить" />
             {reminders.map((r) => {
               const urgent = r.days <= 0;
-              const k = REMINDER_KIND[r.kind];
               return (
-                <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="cat-tile h-10 w-10 shrink-0 text-[19px]" style={{ ["--cat" as string]: k.color }}>
-                    {k.emoji}
-                  </span>
+                <div key={r.key} className="flex items-center gap-3.5 border-t border-line px-4 py-2.5 first-of-type:border-t-0">
+                  <Kletka z={dueLevel(r.days)} ton={r.days <= 3 ? "beda" : undefined} s={26} />
                   <button type="button" onClick={r.onOpen} className="min-w-0 flex-1 text-left">
-                    <div className="truncate text-[15px] font-medium">{r.title}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-dim">
-                      <span className={urgent ? "badge badge-neg-strong" : "font-medium text-warn"}>
-                        {relativeDayLabel(r.iso)}
-                      </span>
-                      <span className="tnum">· {r.amountLabel ?? formatMoney(r.amount)}</span>
+                    <div className="text-[16px] font-bold leading-tight tracking-[-0.01em]">{r.title}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-dim">
+                      <span className="tnum font-bold text-ink">{r.amountLabel ?? formatMoney(r.amount)}</span>
+                      <span className={urgent ? "badge badge-neg-strong" : ""}>{relativeDayLabel(r.iso)}</span>
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveReminder(r)}
-                    className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]"
+                    className="k btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]"
                   >
                     {r.actionLabel}
                   </button>
@@ -384,18 +380,17 @@ export function Summary({
         {regularAccounts.map((a) => (
           <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-2 text-[15px]">
             <span className="flex min-w-0 items-center gap-3">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
-              <span className="block min-w-0 truncate">{a.name}</span>
+              <span className="block min-w-0 truncate font-semibold">{a.name}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <Money value={currentBalance(state, a.id)} className="tnum shrink-0 font-medium" />
+              <Money value={currentBalance(state, a.id)} className="tnum shrink-0 font-bold" />
               {onTransferFrom && state.accounts.length > 1 && (
                 <button
                   type="button"
                   onClick={() => onTransferFrom(a.id)}
                   aria-label={`Перевести с «${a.name}»`}
                   title="Перевести"
-                  className="btn-tint !min-h-0 h-8 w-8 text-[14px]"
+                  className="k chip odin"
                 >
                   ⇄
                 </button>
@@ -420,7 +415,7 @@ export function Summary({
           const cycleNote = !cycle
             ? ""
             : cycle.paid
-              ? `платёж к ${formatDateShort(cycle.due)} внесён, ${formatMoney(cycle.paidAmount)} ✓`
+              ? `платёж к ${formatDateShort(cycle.due)} внесён, ${formatMoney(cycle.paidAmount)}`
               : needsPay
                 ? cycle.due < today
                   ? `просрочен платёж к ${formatDateShort(cycle.due)}`
@@ -430,16 +425,15 @@ export function Summary({
           return (
             <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[15px]">
               <span className="flex min-w-0 items-center gap-3">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
                 <span className="min-w-0">
-                  <span className="block truncate">{a.name}</span>
-                  <span className="block truncate text-[12px] text-dim">
+                  <span className="block truncate font-semibold">{a.name}</span>
+                  <span className="block text-[13px] text-dim">
                     {overpay > 0 ? `переплата ${formatMoney(overpay)}` : `долг ${formatMoney(debt)}`}
                     {limit > 0 ? ` · лимит ${formatMoney(limit)}` : ""}
                   </span>
                   {cycleNote && (
                     <span
-                      className={`block truncate text-[12px] font-medium ${
+                      className={`block text-[13px] font-bold ${
                         cycle?.paid ? "text-pos" : cycle && cycle.due < today ? "text-neg" : "text-warn"
                       }`}
                     >
@@ -449,14 +443,14 @@ export function Summary({
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="label block">{limit > 0 ? "Остаток" : "Баланс"}</span>
-                <Money value={limit > 0 ? available : currentBalance(state, a.id)} className="tnum block font-medium" />
+                <span className="block text-[13px] text-dim">{limit > 0 ? "Остаток" : "Баланс"}</span>
+                <Money value={limit > 0 ? available : currentBalance(state, a.id)} className="tnum block font-bold" />
               </span>
             </div>
           );
         })}
         {reconcileDue.length > 0 && (
-          <div className="mx-3 mb-1 mt-2 flex items-center justify-between gap-3 rounded-card bg-warn-soft px-3 py-3">
+          <div className="uved mb-1 mt-3 flex items-center justify-between gap-3 px-3 py-3">
             <span className="min-w-0 text-[13px] leading-snug text-ink">
               <span className="block font-semibold">Пора сверить с банком</span>
               <span className="block text-ink-2">
@@ -466,7 +460,7 @@ export function Summary({
               </span>
             </span>
             {onOpenSettings && (
-              <button type="button" onClick={onOpenSettings} className="btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]">
+              <button type="button" onClick={onOpenSettings} className="k btn-tint min-h-[36px] shrink-0 px-3.5 text-[14px]">
                 Сверить
               </button>
             )}
@@ -497,14 +491,14 @@ export function Summary({
         <div className="flex items-end justify-between gap-3 px-5">
           <div>
             <div className="text-[13px] text-dim">Разница за месяц</div>
-            <div className="num mt-1 text-[30px] leading-none">
+            <div className="num mt-2 text-[clamp(34px,11vw,60px)] leading-[0.85]">
               <Money value={summary.diff} colorPositive showPlus />
             </div>
           </div>
           {summary.income > 0 && (
             <div className="text-right">
               <div className="text-[13px] text-dim">Норма сбережений</div>
-              <div className={`num mt-1 text-[22px] leading-none ${savingsRate >= 0 ? "text-pos" : "text-neg"}`}>
+              <div className={`num mt-2 text-[clamp(24px,7vw,40px)] leading-[0.85] ${savingsRate >= 0 ? "text-pos" : "text-neg"}`}>
                 {savingsRate < 0 ? `−${-savingsRate}` : savingsRate}%
               </div>
             </div>
@@ -513,9 +507,13 @@ export function Summary({
 
         {/* Пропорция доход / расход */}
         {incomeExpenseTotal > 0 && (
-          <div className="mx-5 mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full">
-            <div className="h-full rounded-full bg-pos-fill" style={{ width: `${(summary.income / incomeExpenseTotal) * 100}%` }} />
-            <div className="h-full rounded-full bg-accent" style={{ width: `${(summary.expense / incomeExpenseTotal) * 100}%` }} />
+          <div className="mx-5 mt-5 flex gap-1">
+            <div className="polosa text-pos" style={{ width: `${(summary.income / incomeExpenseTotal) * 100}%` }}>
+              <i style={{ width: "100%" }} />
+            </div>
+            <div className="polosa" style={{ width: `${(summary.expense / incomeExpenseTotal) * 100}%` }}>
+              <i style={{ width: "100%" }} />
+            </div>
           </div>
         )}
         <div className="mt-2 flex items-center justify-between px-5 text-[13px]">
@@ -530,7 +528,7 @@ export function Summary({
         </div>
 
         {/* Метрики */}
-        <div className="mx-3 mt-4 grid grid-cols-3 gap-2 text-center">
+        <div className="mx-3 mt-5 grid grid-cols-3 gap-3">
           <Metric label="Средний/день" value={formatMoney(pace.avgDaily)} />
           <Metric
             label={isCurrentMonth ? "Прогноз расхода" : "Расход"}
@@ -559,7 +557,7 @@ export function Summary({
       {topNotes.length > 0 && (
         <div className="card pb-2 md:col-span-2">
           <CardHeader title="Куда уходят деньги" />
-          {topNotes.map((n, i) => (
+          {topNotes.map((n) => (
             <button
               key={n.label}
               type="button"
@@ -567,13 +565,12 @@ export function Summary({
               className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left text-[15px] active:bg-inset"
             >
               <span className="flex min-w-0 items-center gap-3">
-                <span className="w-6 shrink-0 font-mono text-[12px] text-accent-text">{String(i + 1).padStart(2, "0")}</span>
-                <span className="truncate">
+                <span className="truncate font-semibold">
                   {n.label}
                   <span className="text-[13px] text-dim"> · {n.count}×</span>
                 </span>
               </span>
-              <span className="shrink-0 font-semibold tabular-nums">{formatMoney(n.total)}</span>
+              <span className="shrink-0 font-bold tabular-nums">{formatMoney(n.total)}</span>
             </button>
           ))}
           <p className="px-5 pb-2 pt-1 text-[12px] text-dim">
@@ -590,8 +587,7 @@ export function Summary({
             <div key={a.id} className="px-5 py-2.5">
               <div className="flex items-center justify-between gap-3 text-[15px]">
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accountColor(a.id) }} />
-                  <span className="truncate">{a.name}</span>
+                  <span className="truncate font-semibold">{a.name}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3 text-[14px] tabular-nums">
                   {f.income > 0 && <span className="text-pos">+{formatMoney(f.income)}</span>}
@@ -600,7 +596,7 @@ export function Summary({
               </div>
               <div className="mt-2">
                 <Sparkline values={accountTrend(state, a.id, month, 6).map((p) => p.net)} />
-                <div className="mt-1 text-[11px] text-dim">чистый оборот за 6 мес.</div>
+                <div className="mt-1 text-[13px] text-dim">чистый оборот за 6 мес.</div>
               </div>
             </div>
           ))}
@@ -634,7 +630,7 @@ export function Summary({
   );
 }
 
-// Заголовок карточки, как у Copilot: «Transactions to review   View all ›»
+// Заголовок группы и тихое действие справа
 function CardHeader({
   title,
   action,
@@ -644,23 +640,15 @@ function CardHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
-      <span className="text-[15px] font-semibold">{title}</span>
+      <span className="zag">{title}</span>
       {action && (
-        <button type="button" onClick={action.onClick} className="text-[15px] font-medium text-dim">
-          {action.label} ›
+        <button type="button" onClick={action.onClick} className="slovo text-[14px]">
+          {action.label}
         </button>
       )}
     </div>
   );
 }
-
-// Эмодзи и цвет плитки у напоминаний, из палитры категорий Copilot
-const REMINDER_KIND: Record<ReminderKind, { emoji: string; color: string }> = {
-  subscription: { emoji: "📱", color: "#32AFD1" },
-  credit: { emoji: "🏦", color: "#E1B321" },
-  debt: { emoji: "🤝", color: "#F57171" },
-  credit_card: { emoji: "💳", color: "#00ACFE" },
-};
 
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -696,18 +684,6 @@ function paymentKindLabel(kind: PaymentCalendarItem["kind"]): string {
   if (kind === "debt") return "Долг";
   if (kind === "credit_card") return "Кредитка";
   return "Регулярно";
-}
-
-// Виды платежей метками категорий Copilot: эмодзи и свой цвет у каждого вида
-const PAYMENT_KIND: Record<PaymentCalendarItem["kind"], { emoji: string; color: string }> = {
-  subscription: { emoji: "📱", color: "#32AFD1" },
-  credit: { emoji: "🏦", color: "#E1B321" },
-  debt: { emoji: "🤝", color: "#F57171" },
-  credit_card: { emoji: "💳", color: "#00ACFE" },
-  recurring: { emoji: "🔁", color: "#8E9BB4" },
-};
-function paymentKindStyle(kind: PaymentCalendarItem["kind"]) {
-  return PAYMENT_KIND[kind] ?? PAYMENT_KIND.recurring;
 }
 
 function paymentAmountText(item: PaymentCalendarItem): string {
@@ -778,13 +754,13 @@ function PaymentCalendarSection({
   return (
     <div className="md:col-span-2">
       <div className="card overflow-visible">
-        <div className="px-5 pt-4 text-[15px] font-semibold">Календарь оплат</div>
+        <div className="zag px-5 pt-4">Календарь оплат</div>
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div>
             <div className="text-[13px] text-dim">
               {monthLabel(month)} · фиксировано к оплате
             </div>
-            <div className="num mt-1 text-[24px] leading-none">
+            <div className="num mt-2 text-[clamp(32px,10vw,54px)] leading-[0.85]">
               {totalFixed > 0
                 ? formatMoney(totalFixed)
                 : manualCount > 0
@@ -792,12 +768,12 @@ function PaymentCalendarSection({
                   : "0 ₽"}
             </div>
             {carriedSum > 0 && (
-              <div className="mt-1.5 text-[12px] font-medium text-neg">
+              <div className="mt-2.5 text-[13px] font-bold text-neg">
                 в т.ч. просрочено с прошлых месяцев {formatMoney(carriedSum)}
               </div>
             )}
           </div>
-          <div className="max-w-[48%] text-right text-[12px] leading-snug text-dim">
+          <div className="max-w-[48%] text-right text-[13px] leading-snug text-dim">
             {unpaidCount > 0
               ? `${unpaidCount} к оплате`
               : "Все оплаты закрыты"}
@@ -809,15 +785,15 @@ function PaymentCalendarSection({
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 px-3 pb-1 pt-1 text-center">
+        <div className="grid grid-cols-7 gap-1.5 pb-1 pt-1">
           {WEEKDAYS.map((day) => (
-            <div key={day} className="label py-2 !tracking-[0.08em]">
+            <div key={day} className="py-1.5 text-[13px] text-dim">
               {day}
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 px-3 pb-3">
+        <div className="grid grid-cols-7 gap-1.5 pb-3">
           {cells.map((day, index) => {
             if (!day) {
               return (
@@ -861,42 +837,36 @@ function PaymentCalendarSection({
                     ? paymentTooltipTitle(dayItems, today)
                     : undefined
                 }
-                className={`group relative min-h-[64px] rounded-card p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft ${
-                  isOverdue
-                    ? "bg-neg-soft"
-                    : allPaid
-                      ? "bg-pos-soft"
-                      : isToday
-                        ? "bg-accent-soft"
-                        : "bg-inset"
+                className={`group relative min-h-[64px] border-t-2 pt-1 ${
+                  isOverdue ? "border-neg" : allPaid ? "border-pos" : isToday || dayItems.length ? "border-ink" : "border-line"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`flex h-5 min-w-5 items-center justify-center rounded-control px-1 text-[12px] font-semibold tabular-nums ${
-                      isToday ? "bg-accent text-on-accent" : "text-ink-2"
+                    className={`flex h-6 min-w-6 items-center text-[14px] font-bold tabular-nums ${
+                      isToday ? "justify-center bg-accent px-1 text-on-accent" : dayItems.length ? "" : "text-dim"
                     }`}
                   >
                     {day}
                   </span>
                   {dayItems.length > 1 && (
-                    <span className="font-mono text-[10px] text-dim">
+                    <span className="text-[12px] text-dim">
                       {dayItems.length}
                     </span>
                   )}
                 </div>
                 {fixedSum > 0 && (
-                  <div className={`mt-2 text-[11px] font-bold leading-none tabular-nums ${isOverdue ? "text-neg" : "text-ink"}`}>
+                  <div className={`mt-1 text-[13px] font-bold leading-none tabular-nums ${isOverdue ? "text-neg" : "text-ink"}`}>
                     {compactMoney(fixedSum)}
                   </div>
                 )}
                 {fixedSum <= 0 && hasManual && (
-                  <div className="mt-2 text-[10px] font-semibold leading-none text-warn">
+                  <div className="mt-1 text-[12px] font-semibold leading-none text-warn">
                     вручн.
                   </div>
                 )}
                 {allPaid && (
-                  <div className="mt-2 text-[10px] font-semibold leading-none text-pos">
+                  <div className="mt-1 text-[12px] font-semibold leading-none text-pos">
                     оплач.
                   </div>
                 )}
@@ -905,15 +875,14 @@ function PaymentCalendarSection({
                     {dayItems.slice(0, 4).map((item) => (
                       <span
                         key={item.key}
-                        className={`h-1.5 flex-1 rounded-full ${item.paid ? "opacity-35" : ""}`}
-                        style={{ backgroundColor: paymentKindStyle(item.kind).color }}
+                        className={`h-1.5 flex-1 ${item.paid ? "bg-pos-fill" : item.date < today ? "bg-neg-fill" : "bg-accent"}`}
                       />
                     ))}
                   </div>
                 )}
                 {dayItems.length > 0 && (
                   <div
-                    className={`card pointer-events-none absolute ${tooltipX} ${tooltipY} z-30 hidden w-64 p-3 text-left group-hover:block group-focus:block`}
+                    className={`erg-kraska pointer-events-none absolute ${tooltipX} ${tooltipY} z-30 hidden w-64 p-3 text-left group-hover:block group-focus:block`}
                   >
                     <div className="label mb-2">
                       {formatDateShort(iso)}
@@ -923,10 +892,7 @@ function PaymentCalendarSection({
                         <div key={item.key} className="min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <span
-                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${item.paid ? "opacity-35" : ""}`}
-                                style={{ backgroundColor: paymentKindStyle(item.kind).color }}
-                              />
+                              <Kletka z={item.paid ? 100 : 0} s={12} />
                               <span className="min-w-0 text-[13px] font-medium leading-snug">
                                 {item.title}
                               </span>
@@ -943,7 +909,7 @@ function PaymentCalendarSection({
                               {paymentAmountText(item)}
                             </span>
                           </div>
-                          <div className="mt-0.5 pl-3.5 text-[11px] text-dim">
+                          <div className="mt-0.5 pl-[18px] text-[12px] text-dim">
                             {paymentKindLabel(item.kind)} ·{" "}
                             {paymentStateText(item, today)}
                           </div>
@@ -971,24 +937,19 @@ function PaymentCalendarSection({
                 <>
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="cat-tag shrink-0"
-                        style={{ ["--cat" as string]: paymentKindStyle(item.kind).color }}
-                      >
-                        {paymentKindStyle(item.kind).emoji} {paymentKindLabel(item.kind)}
-                      </span>
-                      <span className="truncate text-[15px] font-medium">
+                      <Kletka z={item.paid ? 100 : overdue ? 100 : 0} ton={item.paid ? "prishlo" : overdue ? "beda" : undefined} s={20} />
+                      <span className="truncate text-[16px] font-bold tracking-[-0.01em]">
                         {item.title}
                       </span>
                     </div>
-                    <div className="mt-1 text-[12px] text-dim">
+                    <div className="mt-0.5 pl-7 text-[13px] text-dim">
                       {formatDateShort(item.date)}
                       {" · "}
                       {paymentStateText(item, today)}
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 text-right text-[15px] font-semibold tabular-nums ${
+                    className={`shrink-0 text-right text-[16px] font-bold tabular-nums ${
                       item.paid
                         ? "text-dim"
                         : overdue
@@ -1038,17 +999,17 @@ function Metric({
 }) {
   const inner = (
     <>
-      <div className="text-[12px] text-dim">{label}</div>
-      <div className="mt-1 font-display text-[16px] font-bold tabular-nums tracking-[-0.01em]">{value}</div>
-      {hint && <div className="text-[11px] text-dim">{hint}</div>}
+      <div className="text-[13px] leading-tight text-dim">{label}</div>
+      <div className="mt-1 text-[17px] font-extrabold tabular-nums tracking-[-0.02em]">{value}</div>
+      {hint && <div className="text-[13px] text-dim">{hint}</div>}
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className="rounded-card bg-inset px-2 py-3 text-center active:opacity-70">
+    <button type="button" onClick={onClick} className="flex flex-col items-start border-t border-line pt-2 text-left underline-offset-4 hover:underline">
       {inner}
     </button>
   ) : (
-    <div className="rounded-card bg-inset px-2 py-3 text-center">{inner}</div>
+    <div className="border-t border-line pt-2">{inner}</div>
   );
 }
 
@@ -1101,8 +1062,8 @@ function ReminderPaymentPanel({
   const chip = (active: boolean) =>
     `px-3 py-1.5 text-[13px] font-medium ${
       active
-        ? "chip-on"
-        : "chip"
+        ? "k on chip"
+        : "k chip"
     }`;
 
   function submit() {
@@ -1133,9 +1094,9 @@ function ReminderPaymentPanel({
             type="button"
             onClick={onCancel}
             aria-label="Закрыть"
-            className="shrink-0 text-dim"
+            className="shrink-0 px-1 text-[22px] leading-none"
           >
-            ✕
+            ×
           </button>
         </div>
 
@@ -1220,7 +1181,7 @@ function ReminderPaymentPanel({
                 reminder.onOpen?.();
                 onCancel();
               }}
-              className="btn-quiet flex-1 text-[15px]"
+              className="k btn-quiet flex-1 text-[15px]"
             >
               Раздел
             </button>
@@ -1228,7 +1189,7 @@ function ReminderPaymentPanel({
           <button
             type="button"
             onClick={submit}
-            className="btn-primary flex-[2] text-[15px]"
+            className="k k--i btn-primary flex-[2] text-[15px]"
             disabled={!accountId}
           >
             Записать
@@ -1252,7 +1213,7 @@ function DeltaBadge({
   const good = up === goodUp;
   return (
     <span
-      className={`text-[12px] font-medium ${good ? "text-pos" : "text-neg"}`}
+      className={`text-[13px] font-bold ${good ? "text-pos" : "text-neg"}`}
     >
       {up ? "▲" : "▼"}
       {Math.abs(pct)}%

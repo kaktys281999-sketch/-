@@ -43,7 +43,7 @@ export function Done({
 
   return (
     <div className="space-y-4">
-      <Card className="!p-5">
+      <Card className="!px-0 !py-4">
         <span className="badge badge-pos">Готово</span>
         <div className="mt-3 flex items-baseline gap-2">
           <span className="num text-[40px] leading-none">{added}</span>
@@ -51,7 +51,7 @@ export function Done({
             {plural(added, ["операция добавлена", "операции добавлены", "операций добавлено"])}
           </span>
         </div>
-        <div className="mt-4 rounded-card bg-inset py-1">
+        <div className="mt-4 border-t border-line py-1">
           {batch.plans.map((p) => (
             <div key={p.accountId} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[15px]">
               <span className="min-w-0">
@@ -64,7 +64,7 @@ export function Done({
                     : `как в банке на ${formatDateShort(p.statement.to)}`}
                 </span>
               </span>
-              <span className="num shrink-0 text-[17px]">{formatMoney(currentBalance(state, p.accountId))}</span>
+              <span className="shrink-0 text-[17px] font-extrabold tracking-[-0.02em]">{formatMoney(currentBalance(state, p.accountId))}</span>
             </div>
           ))}
         </div>
@@ -73,22 +73,22 @@ export function Done({
       <Changes state={state} />
 
       {names.length > 0 && (
-        <div className="flex items-center justify-between gap-3 rounded-block bg-warn-soft px-4 py-3.5">
+        <div className="uved flex items-center justify-between gap-3 px-4 py-3.5">
           <span className="min-w-0 text-[13px] leading-snug text-ink">
             <span className="block font-semibold">Сверьте остаток руками</span>
             <span className="block text-ink-2">
               {names.join(", ")}. Туда уходили переводы, а траты с них выписки не видят
             </span>
           </span>
-          <button type="button" onClick={onOpenSettings} className="btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]">
+          <button type="button" onClick={onOpenSettings} className="k btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]">
             Сверить
           </button>
         </div>
       )}
-      <button type="button" onClick={onShow} className="btn-primary min-h-[52px] w-full text-[16px]">
+      <button type="button" onClick={onShow} className="k k--i btn-primary min-h-[52px] w-full text-[16px]">
         Смотреть операции
       </button>
-      <button type="button" onClick={onUndo} className="btn-quiet min-h-[48px] w-full text-[15px]">
+      <button type="button" onClick={onUndo} className="k btn-quiet min-h-[48px] w-full text-[15px]">
         Отменить загрузку
       </button>
     </div>
@@ -143,7 +143,7 @@ function Changes({ state }: { state: AppState }) {
             <span className="block truncate text-[15px] font-medium">{c.title}</span>
             <span className="block text-[13px] leading-snug text-dim">{changeText(c)}</span>
           </span>
-          <button type="button" onClick={() => accept(c)} className="btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]">
+          <button type="button" onClick={() => accept(c)} className="k btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]">
             {c.kind === "price" ? "Обновить" : c.kind === "gone" ? "Отключить" : "В подписки"}
           </button>
           <button
@@ -152,7 +152,7 @@ function Changes({ state }: { state: AppState }) {
             aria-label={`Оставить как есть, ${c.title}`}
             className="-mr-2 flex h-10 w-8 shrink-0 items-center justify-center text-[15px] text-dim"
           >
-            ✕
+            ×
           </button>
         </div>
       ))}

@@ -4,10 +4,10 @@ import { useState } from "react";
 import { AppState } from "@/lib/types";
 import { monthKeyFromISO, formatMoney } from "@/lib/format";
 import { categoryBudget, categoryNotesBreakdown } from "@/lib/store";
-import { categoryStyle, categoryShort } from "@/lib/categoryStyle";
+import { categoryShort } from "@/lib/categoryStyle";
 
-// Расходы по категориям за месяц (личное + рабочее). Подача как Top categories
-// в Copilot: эмодзи, название цветом категории, полоска её же цветом.
+// Расходы по категориям за месяц (личное + рабочее). У каждой слово, сумма
+// и полоса, закрашенная на долю лимита или всех трат. Превышен лимит, полоса красная.
 function expensesByCategory(state: AppState, month: string) {
   const map = new Map<string, number>();
   for (const op of state.operations) {
@@ -38,13 +38,13 @@ export function SpendingBreakdown({
   return (
     <div className="card pb-3">
       <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
-        <span className="text-[15px] font-semibold">Расходы по категориям</span>
+        <span className="zag">Расходы по категориям</span>
         {total > 0 && <span className="text-[15px] font-medium tabular-nums text-dim">{formatMoney(total)}</span>}
       </div>
       {rows.length === 0 ? (
         <p className="px-5 py-3 text-center text-sm text-dim">Расходов в этом месяце пока нет</p>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-2.5">
           {rows.map((r) => {
             const b = categoryBudget(state, r.category, month);
             const hasBudget = b.base > 0;
@@ -56,29 +56,24 @@ export function SpendingBreakdown({
                 ? (r.amount / total) * 100
                 : 0;
             const isOpen = expanded === r.category;
-            const cs = categoryStyle(r.category);
             const share = Math.round(total > 0 ? (r.amount / total) * 100 : 0);
             return (
-              <div key={r.category} className="px-5 py-1.5" style={{ ["--cat" as string]: cs.color }}>
+              <div key={r.category} className="px-5 py-1.5">
                 <button
                   type="button"
                   onClick={() => setExpanded(isOpen ? null : r.category)}
                   className="flex w-full items-center gap-3 text-left"
                   aria-expanded={isOpen}
                 >
-                  <span className="cat-tile h-9 w-9 shrink-0 text-[17px]">{cs.emoji}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="cat-text truncate text-[15px] font-semibold">{categoryShort(r.category)}</span>
-                      <span className="shrink-0 text-[15px] font-medium tabular-nums">{formatMoney(r.amount)}</span>
+                      <span className="cat-text truncate text-[16px]">{categoryShort(r.category)}</span>
+                      <span className="shrink-0 text-[16px] font-bold tabular-nums">{formatMoney(r.amount)}</span>
                     </span>
-                    <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-inset">
-                      <span
-                        className={`block h-full rounded-full ${over ? "bg-neg-fill" : ""}`}
-                        style={{ width: `${fill}%`, background: over ? undefined : "var(--cat)" }}
-                      />
+                    <span className={`polosa mt-1.5 ${over ? "text-neg" : ""}`}>
+                      <i style={{ width: `${fill}%` }} />
                     </span>
-                    <span className="mt-1 flex justify-between text-[12px] text-dim">
+                    <span className="mt-1.5 flex justify-between text-[13px] text-dim">
                       {hasBudget ? (
                         <>
                           <span className={b.rollover && b.carry !== 0 ? (b.carry > 0 ? "text-pos" : "text-neg") : ""}>
@@ -102,16 +97,16 @@ export function SpendingBreakdown({
                   </span>
                 </button>
                 {isOpen && (
-                  <div className="ml-12 mt-2 space-y-1.5 border-l-2 border-line pl-3">
+                  <div className="mt-2.5 space-y-2 border-t border-line pt-2.5">
                     {categoryNotesBreakdown(state, r.category, month).map((n) => {
                       const noted = n.label !== "(без заметки)";
                       return (
-                        <div key={n.label} className="flex items-center justify-between gap-2 text-[13px]">
+                        <div key={n.label} className="flex items-center justify-between gap-2 text-[14px]">
                           <button
                             type="button"
                             disabled={!noted || !onOpenNote}
                             onClick={() => noted && onOpenNote?.(n.label)}
-                            className={`min-w-0 truncate text-left ${noted && onOpenNote ? "text-accent-text" : "text-dim"}`}
+                            className={`min-w-0 truncate text-left ${noted && onOpenNote ? "slovo" : "text-dim"}`}
                           >
                             {n.label}
                             <span className="text-dim"> · {n.count}×</span>

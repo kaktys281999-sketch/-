@@ -54,7 +54,7 @@ export function Pick({
   return (
     <div className="space-y-4">
       {errors.length > 0 && <FileErrors errors={errors} />}
-      <Card className="!p-5">
+      <Card className="!px-0 !py-4">
         <div className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em]">
           Учёт без ручного ввода
         </div>
@@ -78,7 +78,7 @@ export function Pick({
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="btn-primary mt-4 min-h-[52px] w-full text-[16px]"
+          className="k k--i btn-primary mt-4 min-h-[52px] w-full text-[16px]"
         >
           Выбрать PDF
         </button>
@@ -87,8 +87,8 @@ export function Pick({
         </p>
       </Card>
 
-      <Card className="!px-5 !py-4">
-        <div className="text-[15px] font-semibold">Где взять</div>
+      <Card className="!px-0 !py-4">
+        <div className="zag">Где взять</div>
         <div className="mt-2.5 grid grid-cols-4 gap-1.5" role="tablist" aria-label="Банк">
           {WHERE.map((w) => (
             <button
@@ -97,7 +97,7 @@ export function Pick({
               role="tab"
               aria-selected={bank === w.id}
               onClick={() => setBank(w.id)}
-              className={`min-h-[40px] px-1 text-[14px] font-medium ${bank === w.id ? "chip-on" : "chip"}`}
+              className={`min-h-[40px] px-1 text-[14px] font-medium ${bank === w.id ? "k on chip" : "k chip"}`}
             >
               {w.name}
             </button>
@@ -111,7 +111,7 @@ export function Pick({
               : "Период по вчера, файл сохраните в «Файлы»",
           ].map((t, i) => (
             <li key={t} className="flex gap-3 text-[15px] leading-snug">
-              <span className="w-6 shrink-0 pt-[3px] font-mono text-[12px] text-accent-text">0{i + 1}</span>
+              <span className="num w-6 shrink-0 text-[20px] leading-none">{i + 1}</span>
               <span>{t}</span>
             </li>
           ))}
@@ -119,8 +119,8 @@ export function Pick({
       </Card>
 
       {history.length > 0 && (
-        <Card className="!px-5 !py-4">
-          <div className="text-[15px] font-semibold">Уже загружено</div>
+        <Card className="!px-0 !py-4">
+          <div className="zag">Уже загружено</div>
           {history.map((b, n) => {
             const from = b.imports.map((i) => i.from).sort()[0];
             const to = b.imports.map((i) => i.to).sort().slice(-1)[0];
@@ -144,7 +144,7 @@ export function Pick({
                         onUndo(b.id);
                         setConfirmUndo(null);
                       }}
-                      className="btn-quiet text-error min-h-[40px] shrink-0 px-3.5 text-[14px]"
+                      className="k btn-quiet text-error min-h-[40px] shrink-0 px-3.5 text-[14px]"
                     >
                       Убрать {ops(added)}
                     </button>
@@ -152,7 +152,7 @@ export function Pick({
                     <button
                       type="button"
                       onClick={() => setConfirmUndo(b.id)}
-                      className="btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]"
+                      className="k btn-tint min-h-[40px] shrink-0 px-3.5 text-[14px]"
                     >
                       Отменить
                     </button>
@@ -168,7 +168,7 @@ export function Pick({
 
 export function FileErrors({ errors }: { errors: { name: string; message: string }[] }) {
   return (
-    <div role="alert" className="space-y-2 rounded-block bg-neg-soft p-4 text-[14px] leading-relaxed text-ink">
+    <div role="alert" className="uved uved--beda space-y-2 p-4">
       {errors.map((e) => (
         <div key={e.name + e.message}>
           {e.name && <span className="block truncate font-semibold">{e.name}</span>}
@@ -215,9 +215,9 @@ export function Reading({ file, files, name, page, total }: Progress) {
         {files > 1 && name ? `${name}, ` : ""}
         {total ? `страница ${page} из ${total}` : "открываю"}
       </div>
-      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-line">
+      <div className="mt-4 h-3 w-full overflow-hidden bg-line">
         <div
-          className="h-full origin-left rounded-full bg-accent transition-transform duration-fast"
+          className="h-full origin-left bg-accent transition-transform duration-fast"
           style={{ transform: `scaleX(${Math.max(0.04, done)})` }}
         />
       </div>

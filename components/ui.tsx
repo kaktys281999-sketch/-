@@ -77,7 +77,7 @@ export function NumberInput({
   );
 }
 
-// Поле поиска с иконкой и кнопкой очистки, поле ERG (граница line, фокус кольцом)
+// Поле поиска с иконкой и кнопкой очистки
 export function SearchField({
   value,
   onChange,
@@ -111,9 +111,9 @@ export function SearchField({
           type="button"
           onClick={() => onChange("")}
           aria-label="Очистить"
-          className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-dim active:bg-bg"
+          className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-[20px]"
         >
-          ✕
+          ×
         </button>
       )}
     </div>
@@ -122,7 +122,7 @@ export function SearchField({
 
 // Мини-столбчатый график (спарклайн): плюс зелёным вверх, минус красным вниз,
 // относительно максимума по модулю. Тянется на всю ширину контейнера.
-// Цвета по смыслу разрешены для этого сервиса (Тимур, 04.10.2026).
+// Зелёный и красный здесь по смыслу, пришло и ушло.
 export function Sparkline({
   values,
   className = "",
@@ -178,15 +178,12 @@ export function Card({
   );
 }
 
-// Полоска прогресса: дорожка line, заполнение accent
+// Полоса доли. Закрашено столько, сколько сделано
 export function ProgressBarThin({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-line">
-      <div
-        className="h-full rounded-full bg-accent"
-        style={{ width: `${clamped}%` }}
-      />
+    <div className="polosa">
+      <i style={{ width: `${clamped}%` }} />
     </div>
   );
 }
@@ -219,11 +216,8 @@ export function Money({
 export function ProgressBar({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
-      <div
-        className="h-full rounded-full bg-accent"
-        style={{ width: `${clamped}%` }}
-      />
+    <div className="polosa">
+      <i style={{ width: `${clamped}%` }} />
     </div>
   );
 }

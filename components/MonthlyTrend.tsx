@@ -21,14 +21,14 @@ export function MonthlyTrend({
   return (
     <div className="card px-5 pb-4 pt-4">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[15px] font-semibold">Динамика по месяцам</span>
-        <div className="flex items-center gap-3 text-[12px] text-dim">
+        <span className="zag">Динамика по месяцам</span>
+        <div className="flex items-center gap-3 text-[13px] text-dim">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-pos-fill" />
+            <span className="h-2.5 w-2.5 bg-pos-fill" />
             Доход
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" />
+            <span className="h-2.5 w-2.5 bg-accent" />
             Расход
           </span>
         </div>
@@ -43,16 +43,12 @@ export function MonthlyTrend({
               onClick={() => onSelectMonth?.(d.key)}
               className="group flex flex-1 flex-col items-center gap-1.5"
             >
-              <div className="flex h-24 items-end gap-[3px]">
-                <Bar value={d.income} max={max} className="bg-pos-fill" />
-                <Bar value={d.expense} max={max} className="bg-accent" />
+              <div className="flex h-32 w-full items-end justify-center gap-[4px]">
+                <Bar value={d.income} max={max} className="text-pos" />
+                <Bar value={d.expense} max={max} className="" />
               </div>
               <span
-                className={`text-[11px] font-medium ${
-                  active
-                    ? "text-accent-text"
-                    : "text-dim"
-                }`}
+                className={`px-1.5 pb-0.5 text-[13px] ${active ? "tab-on" : "text-dim"}`}
               >
                 {monthShortLabel(d.key)}
               </span>
@@ -78,7 +74,7 @@ function Bar({
   return (
     <div
       title={formatMoney(value)}
-      className={`w-2.5 rounded-t-[3px] ${className}`}
+      className={`stolbik w-[34%] max-w-[26px] ${className}`}
       style={{ height: `${pct}%` }}
     />
   );

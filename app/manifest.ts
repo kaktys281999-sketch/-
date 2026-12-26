@@ -7,9 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Личный финансовый трекер",
     start_url: "/",
     display: "standalone",
-    // Копия --fin-bg тёмной темы (app/fin-theme.css), экран запуска под тему по умолчанию
-    background_color: "#000814",
-    theme_color: "#000814",
+    // Краска, экран запуска того же цвета, что значок
+    background_color: "#1711a8",
+    theme_color: "#1711a8",
     orientation: "portrait",
     lang: "ru",
     icons: [

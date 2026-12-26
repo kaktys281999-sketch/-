@@ -14,8 +14,8 @@ import { Settings } from "@/components/Settings";
 import { StatementSheet } from "@/components/Statement";
 import { SyncBadge } from "@/components/SyncBadge";
 
-// Навигация как в мобильном Copilot Money (решение Тимура 04.10.2026): разделы
-// вкладками-пилюлями сверху с прокруткой, новая операция кнопкой «+ Операция»
+// Навигация сверху (решение Тимура 04.10.2026, «навигацию тоже как у Copilot»): разделы
+// вкладками с прокруткой, выбранная закрашена, новая операция кнопкой «+ Операция»
 // и окном поверх экрана. Раньше было семь вкладок внизу, на телефоне тесно.
 type Tab = "summary" | "operations" | "debts" | "credits" | "subscriptions" | "settings";
 
@@ -102,17 +102,17 @@ export default function Home() {
         <div className="mx-auto max-w-5xl px-4 pt-[max(12px,env(safe-area-inset-top))] md:px-6">
           <div className="flex h-9 items-center justify-between">
             <span className="flex items-center gap-2">
-              {/* Знак приложения, куб F I N (scripts/fin-mark.py). Файлом, не рисуем в разметке */}
-              <img src="/mark.svg" alt="" width={24} height={24} className="mark-light h-6 w-6" />
-              <img src="/mark-dark.svg" alt="" width={24} height={24} className="mark-dark h-6 w-6" />
-              <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Финансы</span>
+              {/* Знак приложения, FIN в геометрии знака ERG (scripts/fin-mark.py). Файлом, не рисуем в разметке */}
+              <img src="/mark.svg" alt="" width={46} height={24} className="mark-light h-6 w-auto" />
+              <img src="/mark-dark.svg" alt="" width={46} height={24} className="mark-dark h-6 w-auto" />
+              <span className="zag">Финансы</span>
             </span>
             <SyncBadge />
           </div>
           <nav
             ref={tabsRef}
             aria-label="Разделы"
-            className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 pb-3 pt-2 md:mx-0 md:px-0"
+            className="no-scrollbar -mx-4 flex overflow-x-auto px-4 pt-2 md:mx-0 md:px-0"
           >
             {TABS.map(({ id, label }) => {
               const active = tab === id;
@@ -123,7 +123,7 @@ export default function Home() {
                   data-tab={id}
                   onClick={() => setTab(id)}
                   aria-current={active ? "page" : undefined}
-                  className={`min-h-[36px] shrink-0 px-3.5 text-[15px] ${active ? "tab-on" : "tab font-medium"}`}
+                  className={`min-h-[42px] shrink-0 px-3.5 text-[15px] ${active ? "tab-on" : "tab"}`}
                 >
                   {label}
                 </button>
@@ -182,17 +182,14 @@ export default function Home() {
       </div>
 
       {/* Новая операция. Кнопка с подписью: одну круглую «+» Тимур не нашёл
-          (05.10.2026), хотя у Copilot она такая */}
+          (05.10.2026), поэтому со словом */}
       {!sheetOpen && (
         <button
           type="button"
           onClick={() => openAdd()}
-          className="fab fixed bottom-[max(20px,calc(env(safe-area-inset-bottom)+12px))] right-4 z-30 md:right-[max(24px,calc((100vw-64rem)/2))]"
+          className="k k--ruchka fab fixed bottom-[max(20px,calc(env(safe-area-inset-bottom)+12px))] right-4 z-30 md:right-[max(24px,calc((100vw-64rem)/2))]"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Операция
+          + Операция
         </button>
       )}
 
@@ -217,11 +214,11 @@ export default function Home() {
             type="button"
             aria-label="Закрыть"
             onClick={() => setAddOpen(false)}
-            className="absolute inset-0 bg-[color-mix(in_srgb,var(--fin-bg)_70%,transparent)] backdrop-blur-sm"
+            className="podlozhka absolute inset-0"
           />
-          <div className="animate-sheet relative flex max-h-[100dvh] w-full flex-col bg-[var(--fin-bg)] md:max-h-[90vh] md:max-w-xl md:rounded-block md:shadow-2xl">
+          <div className="list-sverhu animate-sheet relative flex max-h-[100dvh] w-full flex-col md:max-h-[90vh] md:max-w-xl">
             <div className="flex items-center justify-between px-4 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
-              <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Новая операция</span>
+              <span className="zag">Новая операция</span>
               <button type="button" onClick={() => setAddOpen(false)} className="btn-ghost min-h-[40px] px-3 text-[15px]">
                 Закрыть
               </button>

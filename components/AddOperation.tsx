@@ -5,7 +5,6 @@ import { useStore } from "@/lib/store";
 import { Operation, Template } from "@/lib/types";
 import { OperationForm } from "./OperationForm";
 import { Card } from "./ui";
-import { categoryStyle } from "@/lib/categoryStyle";
 import { formatMoney, monthKeyFromISO } from "@/lib/format";
 
 export function AddOperation({
@@ -69,8 +68,8 @@ export function AddOperation({
   return (
     <div className="space-y-4">
       {lastAddedDate && (
-        <div className="flex items-center justify-between gap-3 rounded-block bg-pos-soft px-4 py-3 text-sm font-medium text-pos">
-          <span>Операция добавлена ✓</span>
+        <div className="uved flex items-center justify-between gap-3 px-4 py-3 font-bold text-pos">
+          <span>Операция добавлена</span>
           <button
             type="button"
             onClick={() => onShowMonth?.(monthKeyFromISO(lastAddedDate))}
@@ -84,14 +83,14 @@ export function AddOperation({
       {/* Шаблоны частых операций */}
       {templates.length > 0 && (
         <div>
-          <div className="mb-1.5 flex items-center justify-between px-1">
+          <div className="mb-1.5 flex items-center justify-between">
             <span className="label">
               Частые операции
             </span>
             <button
               type="button"
               onClick={() => setManageTpl((v) => !v)}
-              className="text-[13px] font-medium text-accent-text"
+              className="slovo text-[14px]"
             >
               {manageTpl ? "Готово" : "Изменить"}
             </button>
@@ -102,18 +101,18 @@ export function AddOperation({
                 <button
                   type="button"
                   onClick={() => !manageTpl && useTemplate(t)}
-                  className="chip min-h-[40px] px-3.5 text-[14px] font-medium"
+                  className="k chip min-h-[40px] px-3.5 text-[14px] font-medium"
                 >
-                  <span aria-hidden>{categoryStyle(t.category, t.type).emoji}</span> {t.title}
+                  {t.title}
                 </button>
                 {manageTpl && (
                   <button
                     type="button"
                     onClick={() => deleteTemplate(t.id)}
                     aria-label="Удалить шаблон"
-                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-control bg-ink text-[11px] font-bold text-paper"
+                    className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center bg-neg-fill text-[16px] font-bold leading-none text-[var(--erg-on-danger)]"
                   >
-                    ✕
+                    ×
                   </button>
                 )}
               </div>
@@ -143,7 +142,7 @@ export function AddOperation({
           type="button"
           onClick={saveAsTemplate}
           disabled={!draft || draft.amount <= 0}
-          className="btn-ghost w-full min-h-[52px] text-[16px] disabled:opacity-40"
+          className="k btn-quiet mt-3 w-full"
         >
           Сохранить как шаблон
         </button>

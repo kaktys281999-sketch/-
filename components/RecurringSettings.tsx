@@ -22,7 +22,7 @@ const REC_TYPES = TYPES.filter(
 
 function SettingsTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 px-1 label">
+    <div className="mb-1.5 label">
       {children}
     </div>
   );
@@ -53,7 +53,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
               } ${r.active === false ? "opacity-50" : ""}`}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-medium">
+                <div className="truncate text-[16px] font-bold tracking-[-0.01em]">
                   {r.title || r.category}
                 </div>
                 <div className="truncate text-[13px] text-dim">
@@ -67,7 +67,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
                 onChange={(e) =>
                   updateRecurring(r.id, { active: e.target.checked })
                 }
-                className="h-5 w-5 shrink-0 accent-accent"
+                className="k-kletka"
                 aria-label="Включено"
               />
               <button
@@ -80,7 +80,7 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
                 aria-label="Удалить"
                 className="shrink-0 text-dim"
               >
-                ✕
+                ×
               </button>
             </div>
           ))}
@@ -96,13 +96,13 @@ export function RecurringSettings({ fieldCls }: { fieldCls: string }) {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="btn-tint mt-2 w-full text-[15px]"
+          className="k btn-tint mt-2 w-full text-[15px]"
         >
           + Добавить регулярную операцию
         </button>
       )}
 
-      <p className="mt-1.5 px-1 text-[13px] text-dim">
+      <p className="mt-1.5 text-[13px] text-dim">
         Создаётся автоматически каждый месяц в указанное число (начиная с текущего
         месяца).
       </p>
@@ -165,8 +165,8 @@ function RecurringForm({
   const chip = (active: boolean) =>
     `px-3 py-1.5 text-[13px] font-medium transition ${
       active
-        ? "chip-on"
-        : "chip"
+        ? "k on chip"
+        : "k chip"
     }`;
 
   return (
@@ -180,8 +180,8 @@ function RecurringForm({
               onClick={() => changeType(t.type)}
               className={`px-2 py-2 text-[13px] font-medium ${
                 type === t.type
-                  ? "chip-on"
-                  : "chip"
+                  ? "k on chip"
+                  : "k chip"
               }`}
             >
               {SHORT_TYPE_LABEL[t.type] ?? t.label}
@@ -272,14 +272,14 @@ function RecurringForm({
           <button
             type="button"
             onClick={onClose}
-            className="btn-quiet flex-1 text-[15px]"
+            className="k btn-quiet flex-1 text-[15px]"
           >
             Отмена
           </button>
           <button
             type="button"
             onClick={submit}
-            className="btn-primary flex-[2] text-[15px]"
+            className="k k--i btn-primary flex-[2] text-[15px]"
           >
             Добавить
           </button>

@@ -29,7 +29,7 @@ export function SyncBadge() {
       onClick={() => void pullNow()}
       title={s.label}
       aria-label={s.label}
-      className={`flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-bold active:bg-bg ${s.cls}`}
+      className={`flex h-8 w-8 items-center justify-center text-[17px] font-bold ${s.cls}`}
     >
       <span className={s.spin ? "inline-block animate-spin" : ""}>{s.icon}</span>
     </button>
