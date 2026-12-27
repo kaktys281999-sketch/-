@@ -1,9 +1,9 @@
 import type { Config } from "tailwindcss";
 
-// Цвета, радиусы и движение только из темы приложения (app/fin-theme.css), шрифты
-// из токенов ERG (app/erg-tokens.css). Здесь одни ссылки на переменные: тёмная
-// тема переключает их сама, поэтому в разметке не нужны пары «светлый, dark:».
-// Имена классов прежние (paper, ink, dim, line…), значения теперь в облике Copilot.
+// Цвета, углы и движение только из темы приложения (app/fin-theme.css), шрифты из стиля
+// ERG (app/stil/erg.css). Здесь одни ссылки на переменные: ночной вид переключает их сам,
+// поэтому в разметке не нужны пары «светлый, dark:». Веса тише обычных, жирное слово
+// на экране должно быть редким.
 const v = (name: string) => `var(--${name})`;
 
 const config: Config = {
@@ -55,6 +55,12 @@ const config: Config = {
         sans: [v("t")],
         display: [v("d")],
         mono: [v("m")],
+      },
+      fontWeight: {
+        medium: "450",
+        semibold: "500",
+        bold: "500",
+        extrabold: "600",
       },
       borderRadius: {
         block: v("fin-r-card"),

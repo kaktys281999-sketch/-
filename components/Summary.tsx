@@ -44,7 +44,6 @@ import { Card, Money, Sparkline } from "./ui";
 import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
 import { SpendingLine } from "./SpendingLine";
-import { dueLevel } from "@/lib/stepen";
 import { Kletka } from "./Kletka";
 import { Account } from "@/lib/types";
 
@@ -352,7 +351,6 @@ export function Summary({
               const urgent = r.days <= 0;
               return (
                 <div key={r.key} className="flex items-center gap-3.5 border-t border-line px-4 py-2.5 first-of-type:border-t-0">
-                  <Kletka z={dueLevel(r.days)} ton={r.days <= 3 ? "beda" : undefined} s={26} />
                   <button type="button" onClick={r.onOpen} className="min-w-0 flex-1 text-left">
                     <div className="text-[16px] font-bold leading-tight tracking-[-0.01em]">{r.title}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-dim">
@@ -937,7 +935,7 @@ function PaymentCalendarSection({
                 <>
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      <Kletka z={item.paid ? 100 : overdue ? 100 : 0} ton={item.paid ? "prishlo" : overdue ? "beda" : undefined} s={20} />
+                      <Kletka z={item.paid ? 100 : overdue ? 100 : 0} ton={item.paid ? "prishlo" : overdue ? "beda" : undefined} s={12} />
                       <span className="truncate text-[16px] font-bold tracking-[-0.01em]">
                         {item.title}
                       </span>

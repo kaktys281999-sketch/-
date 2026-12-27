@@ -57,7 +57,7 @@ export function SpendingLine({
     .map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v ?? 0).toFixed(1)}`)
     .join(" ");
 
-  // Площадь под линией закрашена ручкой, это и есть потраченное. Прошлый месяц только пунктиром.
+  // Площадь под линией чуть светлее листа, это и есть потраченное. Прошлый месяц только пунктиром.
   // Больше или меньше прошлого говорит метка у шарика, красным или зелёным словом
   const px = (i: number) => `${((x(i) / W) * 100).toFixed(2)}%`;
   const py = (v: number) => `${((y(v) / H) * 100).toFixed(2)}%`;
@@ -84,7 +84,7 @@ export function SpendingLine({
           )}
         </div>
         <div className="mt-5">
-          <div className="num text-[clamp(54px,16vw,92px)] leading-[0.8]">{formatMoney(spent)}</div>
+          <div className="num-gl text-[clamp(54px,16vw,92px)] leading-[0.8]">{formatMoney(spent)}</div>
           <div className="mt-3.5 text-[14px] text-dim">
             {notStarted
               ? `${monthLabel(month)} ещё не начался`
@@ -118,7 +118,7 @@ export function SpendingLine({
               d={curPath}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
+              strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
@@ -129,7 +129,7 @@ export function SpendingLine({
         {lastIdx >= 0 && (
           <>
             <span
-              className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-[4px] ring-[var(--fin-card)]"
+              className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-[4px] ring-[var(--fin-card)]"
               style={{ left: `${endX}%`, top: `${endY}%` }}
             />
             {hasPrev && diff !== 0 && (

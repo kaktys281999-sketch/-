@@ -4,7 +4,7 @@
 
 /* Детали приложения в стиле ERG «Шариковая ручка». Цвета и движение из app/fin-theme.css, клавиши из app/stil/klavishi.css,
    штрихи масками из app/stil/shtrih.css. Имена классов прежние, поэтому разметка их почти не заметила.
-   Правила стиля Vibecoding/ERG-stil/pravila/ИНТЕРФЕЙС.md. Штрих это данные, пластмасса это кнопка. */
+   Правила стиля Vibecoding/ERG-stil/pravila/ИНТЕРФЕЙС.md. Читаем чёрным, красим синим, закрашенный блок на экране один. */
 
 html,
 body {
@@ -15,17 +15,17 @@ body {
   margin: 0;
   background: var(--fin-bg);
   color: var(--fin-ink);
-  font: 500 15px/1.4 var(--t);
+  font: 450 15px/1.46 var(--t);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 ::selection {
-  background: var(--fin-accent);
-  color: var(--fin-on-accent);
+  background: var(--erg-ink);
+  color: var(--erg-paper);
 }
 :where(:focus-visible) {
-  outline: 3px solid var(--fin-accent);
+  outline: 2px solid var(--fin-accent);
   outline-offset: 2px;
 }
 
@@ -56,7 +56,7 @@ textarea::placeholder {
 @layer components {
   /* Группа. Карточек нет, группу держат черта, крупный заголовок и воздух */
   .card {
-    border-top: 2px solid var(--fin-ink);
+    border-top: 1px solid var(--fin-line);
   }
   .card .card {
     border-top: 0;
@@ -65,50 +65,56 @@ textarea::placeholder {
   /* Шапка поверх содержимого, чистый лист */
   .bar {
     background: var(--fin-bg);
-    border-bottom: 2px solid var(--fin-ink);
+    border-bottom: 1px solid var(--fin-line);
   }
 
   /* Заголовок группы */
   .zag {
-    font: 800 20px/1.12 var(--d);
-    letter-spacing: -0.022em;
+    font: 600 18px/1.25 var(--d);
+    letter-spacing: -0.018em;
   }
 
   /* Подпись раздела и поля */
   .label {
-    font: 700 14px/1.3 var(--t);
+    font: 450 14px/1.35 var(--t);
     letter-spacing: 0;
-    color: var(--fin-ink);
+    color: var(--fin-dim);
   }
 
-  /* Крупное число */
+  /* Число. Во весь голос только num-gl, на экране одно */
   .num {
+    font-family: var(--d);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+  .num-gl {
     font-family: var(--erg-font-big);
-    font-weight: 1000;
-    letter-spacing: -0.01em;
+    font-weight: 900;
+    letter-spacing: -0.012em;
     font-variant-numeric: tabular-nums;
   }
 
   /* Тихое действие словом: «Отмена», «Все», «Настроить» */
   .slovo,
   .btn-ghost {
-    font-weight: 700;
-    color: var(--fin-ink);
+    font-weight: 500;
+    color: var(--erg-accent-fg);
     text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.26em;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.28em;
   }
 
-  /* Вкладки разделов. Выбранная закрашена, остальные слова на листе */
+  /* Вкладки разделов. Под выбранной краска, остальные тихо */
   .tab {
-    color: var(--fin-ink);
-    font-weight: 600;
+    color: var(--fin-dim);
+    font-weight: 500;
     white-space: nowrap;
   }
   .tab-on {
-    background: var(--fin-accent);
-    color: var(--fin-on-accent);
-    font-weight: 700;
+    color: var(--fin-ink);
+    box-shadow: inset 0 -3px 0 var(--fin-accent);
+    font-weight: 600;
     white-space: nowrap;
   }
 
@@ -116,18 +122,16 @@ textarea::placeholder {
   .field {
     background: var(--fin-inset);
     color: var(--fin-ink);
-    font-weight: 600;
+    font-weight: 450;
     border: 0;
     border-radius: 0;
     outline: none;
-    box-shadow: inset 0 -2px 0 var(--fin-accent);
+    box-shadow: inset 0 -1px 0 var(--erg-kraj);
   }
   .field:focus {
     outline: none;
     background: var(--fin-bg);
-    box-shadow:
-      inset 0 0 0 2px var(--fin-accent),
-      inset 0 -4px 0 var(--fin-accent);
+    box-shadow: inset 0 0 0 2px var(--fin-accent);
   }
 
   /* Пометка у строки. Закрашена, значит на неё надо посмотреть */
@@ -137,7 +141,7 @@ textarea::placeholder {
     gap: 6px;
     min-height: 20px;
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 500;
     line-height: 1.2;
   }
   .badge-blue,
@@ -158,8 +162,8 @@ textarea::placeholder {
   .tag-over {
     padding: 4px 9px 5px;
     background: var(--erg-paper);
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 500;
     line-height: 1.2;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -174,16 +178,14 @@ textarea::placeholder {
   /* Категория это слово, своего цвета у неё нет */
   .cat-text {
     color: inherit;
-    font-weight: 600;
+    font-weight: 500;
   }
   .cat-tag {
     display: inline-flex;
     align-items: center;
-    padding: 1px 7px 2px;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 13px;
+    color: var(--fin-dim);
     white-space: nowrap;
-    box-shadow: inset 0 0 0 2px var(--fin-line);
   }
 
   /* Сообщение на странице. Беда обведена красным */
@@ -193,30 +195,31 @@ textarea::placeholder {
     line-height: 1.42;
   }
   .uved--beda {
-    background: none;
-    box-shadow: inset 0 0 0 2px var(--fin-neg);
+    box-shadow: inset 3px 0 0 var(--fin-neg);
   }
 
   /* Лист поверх страницы и подложка под ним */
   .list-sverhu {
     background: var(--fin-bg);
-    border-top: 6px solid var(--fin-ink);
+    border-top: 1px solid var(--fin-line);
   }
   .podlozhka {
-    background: color-mix(in srgb, var(--erg-gusto) 62%, transparent);
+    background: rgba(20, 18, 31, 0.46);
   }
 
-  /* Всплывающее сообщение, краска в обеих темах */
+  /* Всплывающее сообщение, чёрное в обеих темах */
   .toast {
-    background: var(--erg-ink);
+    background: var(--erg-black);
     color: var(--erg-paper);
-    box-shadow: 0 0 0 2px var(--erg-paper);
+  }
+  [data-theme="dark"] .toast {
+    background: var(--erg-surface-3);
   }
   .toast-action {
     color: var(--erg-paper);
     text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.26em;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.28em;
   }
   .toast-close {
     color: var(--erg-paper);
@@ -239,47 +242,45 @@ textarea::placeholder {
   }
 }
 
-/* Штрихи. Полоса доли, столбик месяца, площадь трат. Маски общие со стилем */
+/* Полоса доли, столбик месяца, площадь трат. Ровная краска, для сравнения бледнее */
 .polosa {
   position: relative;
   display: block;
-  height: 14px;
-  box-shadow: var(--erg-sled);
+  height: 6px;
+  background: var(--erg-surface-3);
 }
 .polosa > i {
   position: absolute;
   inset: 0 auto 0 0;
   background: currentColor;
-  -webkit-mask: var(--sh-pl-100) 0 50% / auto 130% repeat-x;
-  mask: var(--sh-pl-100) 0 50% / auto 130% repeat-x;
 }
 .stolbik {
   background: currentColor;
-  -webkit-mask: var(--sh-kl-100) 0 100% / 120px 120px;
-  mask: var(--sh-kl-100) 0 100% / 120px 120px;
 }
 .stolbik--50 {
-  -webkit-mask-image: var(--sh-kl-50);
-  mask-image: var(--sh-kl-50);
+  opacity: 0.32;
 }
 .shtrih-ploshchad {
   background: currentColor;
-  -webkit-mask: var(--sh-kl-80) 0 0 / 180px 180px;
-  mask: var(--sh-kl-80) 0 0 / 180px 180px;
+  opacity: 0.2;
 }
 
-/* Клавиши держат свои поля и размер, классы раскладки их не меняют. Формула полей та же, что у .k в app/stil/klavishi.css */
-.k.k {
-  min-height: calc(var(--h) + 10px * var(--m));
-  padding: calc(1px * var(--np) * var(--m)) calc(var(--px) + (10px - 1px * var(--np)) * var(--m)) calc((10px - 1px * var(--np)) * var(--m)) calc(var(--px) + var(--lev) + 1px * var(--np) * var(--m));
-  font-weight: 700;
+/* Кнопки держат свои поля и размер, классы раскладки их не меняют */
+.k.k:not(.k--ruchka) {
+  min-height: calc(var(--h) + 6px * var(--m));
+  padding: 4px calc(var(--px) + 2px);
+  font-weight: 500;
   letter-spacing: -0.004em;
+}
+.k.k.k--ruchka {
+  padding: calc(1px * var(--np) * var(--m)) calc(var(--px) + (10px - 1px * var(--np)) * var(--m)) calc((10px - 1px * var(--np)) * var(--m)) calc(var(--px) + var(--lev) + 1px * var(--np) * var(--m));
 }
 .k.k.btn-primary {
   --m: 0.72;
-  --h: 38px;
-  --px: 16px;
+  --h: 42px;
+  --px: 18px;
   font-size: 15px;
+  font-weight: 600;
 }
 .k.k.btn-tint,
 .k.k.btn-quiet {
@@ -290,22 +291,23 @@ textarea::placeholder {
 }
 .k.k.chip {
   --m: 0.5;
-  --h: 30px;
-  --px: 9px;
-  font-size: 13.5px;
+  --h: 32px;
+  --px: 11px;
+  font-size: 14px;
 }
-/* длинные слова на клавише переносятся, а не лезут на бок */
+/* длинные слова в кнопке переносятся */
 .k.k.dlinnaya {
   white-space: normal;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 /* с одним значком, квадратная */
 .k.k.odin {
   --px: 0px;
-  width: calc(var(--h) + 10px * var(--m));
+  padding: 0;
+  width: calc(var(--h) + 6px * var(--m));
 }
 .k.text-error:not(:disabled) {
-  --kb: #c4122a;
+  --kb: var(--fin-neg);
 }
 .k.w-full {
   width: 100%;
@@ -313,12 +315,12 @@ textarea::placeholder {
 .k.flex-1 {
   flex: 1 1 0%;
 }
-/* ряд клавиш, который едет вбок. бок и тень выходят за кнопку, поэтому снизу и справа оставлено место */
+/* ряд кнопок, который едет вбок */
 .ryad {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   overflow-x: auto;
-  padding: 3px 16px 9px;
+  padding: 3px 16px 5px;
   margin: 0 -16px;
   scrollbar-width: none;
 }
@@ -387,5 +389,5 @@ textarea::placeholder {
 /* Низ листа с главной кнопкой */
 .list-niz {
   background: var(--fin-bg);
-  border-top: 2px solid var(--fin-ink);
+  border-top: 1px solid var(--fin-line);
 }

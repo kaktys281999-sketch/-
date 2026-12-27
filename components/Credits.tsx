@@ -78,7 +78,7 @@ export function Credits() {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className="k k--i btn-primary w-full min-h-[52px] text-[16px]"
+        className="k btn-quiet w-full min-h-[48px] text-[15px]"
       >
         Добавить кредит
       </button>

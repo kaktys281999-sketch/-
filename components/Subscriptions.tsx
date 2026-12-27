@@ -184,7 +184,7 @@ function SubsContent({
       <button
         type="button"
         onClick={() => onAdd({})}
-        className="k k--i btn-primary w-full min-h-[52px] text-[16px]"
+        className="k btn-quiet w-full min-h-[48px] text-[15px]"
       >
         Добавить подписку
       </button>

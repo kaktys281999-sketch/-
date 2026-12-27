@@ -2,7 +2,7 @@
 // beda красным, prishlo зелёным, остальное краской листа
 import type { Z } from "@/lib/stepen";
 
-export function Kletka({ z, ton, s = 24 }: { z: Z; ton?: "beda" | "prishlo"; s?: number }) {
+export function Kletka({ z, ton, s = 12 }: { z: Z; ton?: "beda" | "prishlo"; s?: number }) {
   const cvet = ton === "beda" ? " erg-red" : ton === "prishlo" ? " erg-green" : "";
   return <i aria-hidden className={`erg-z shrink-0${cvet}`} data-z={z} style={{ ["--s" as string]: `${s}px` }} />;
 }

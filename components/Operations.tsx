@@ -13,8 +13,6 @@ import {
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
 import { categoryShort } from "@/lib/categoryStyle";
-import { spendLevel } from "@/lib/stepen";
-import { Kletka } from "./Kletka";
 import { lastImport } from "@/lib/statement/apply";
 import { AppState } from "@/lib/types";
 
@@ -135,12 +133,6 @@ export function Operations({
   const accountName = (id: string) =>
     state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
-  // чем крупнее трата среди показанных, тем гуще её клетка
-  const level = useMemo(
-    () => spendLevel(monthOps.filter((o) => operationDelta(o) < 0).map((o) => o.amount)),
-    [monthOps]
-  );
-
   // Итог расходов за день
   const dayExpense = (ops: Operation[]) =>
     ops
@@ -258,7 +250,6 @@ export function Operations({
         </Card>
       )}
 
-      {byDay.length > 0 && <p className="text-[13px] text-dim">Чем гуще клетка, тем крупнее трата</p>}
 
       <div className="md:columns-2 md:gap-4">
       {byDay.map(([date, ops]) => {
@@ -283,12 +274,6 @@ export function Operations({
                   onClick={() => setEditing(op)}
                   className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left active:bg-inset"
                 >
-                  {/* перевод между своими ничего не меняет, клетка пустая */}
-                  <Kletka
-                    z={op.type === "transfer" ? 0 : operationDelta(op) > 0 ? 100 : level(op.amount)}
-                    ton={op.type !== "transfer" && operationDelta(op) > 0 ? "prishlo" : undefined}
-                    s={26}
-                  />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[16px] font-bold leading-tight tracking-[-0.01em]">
                       {op.type === "transfer" ? "Перевод" : op.note || categoryShort(op.category)}
