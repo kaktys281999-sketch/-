@@ -5,6 +5,8 @@ import { uid, useStore } from "@/lib/store";
 import { Account, AppState } from "@/lib/types";
 import { monthKeyFromISO, todayISO } from "@/lib/format";
 import { parseStatement, Statement, StatementError } from "@/lib/statement/parse";
+import { decodeOneC, parseOneC } from "@/lib/statement/banks/onec";
+import { kindOfFile } from "@/lib/statement/file";
 import { loadPdfJs, readPdfLines } from "@/lib/statement/pdf";
 import { mergeStatements } from "@/lib/statement/merge";
 import { accountFor, newAccountName } from "@/lib/statement/owner";
@@ -14,8 +16,8 @@ import { Pick, Progress, Reading } from "./statement/Pick";
 import { AcceptBar, Review } from "./statement/Review";
 
 // Загрузка выписок банков. Шаги: выбрать файлы, проверить, принять. Файлов может
-// быть сразу несколько, по одному на счёт. PDF читается на устройстве, в данные
-// попадают только операции (lib/statement).
+// быть сразу несколько, по одному на счёт. PDF карт и файл 1С расчётного счёта
+// читаются на устройстве, в данные попадают только операции (lib/statement).
 type Step = "pick" | "reading" | "review" | "done";
 type FileError = { name: string; message: string };
 const START: Progress = { file: 0, files: 0, name: "", page: 0, total: 0 };
@@ -61,16 +63,28 @@ export function StatementSheet({
     setStep("reading");
     const read: Statement[] = [];
     const failed: FileError[] = [];
+    const fail = (name: string, e: unknown) => failed.push({ name: files.length > 1 ? name : "", message: readableError(e) });
     try {
-      const lib = await loadPdfJs();
       for (const [i, file] of files.entries()) {
         const at = { file: i + 1, files: files.length, name: file.name };
         setProgress({ ...at, page: 0, total: 0 });
+        let data: Uint8Array;
         try {
-          const lines = await readPdfLines(lib, await file.arrayBuffer(), (page, total) => setProgress({ ...at, page, total }));
-          read.push(parseStatement(lines));
+          data = new Uint8Array(await file.arrayBuffer());
+          if (kindOfFile(data) === "1c") {
+            read.push(...parseOneC(decodeOneC(data)));
+            continue;
+          }
         } catch (e) {
-          failed.push({ name: files.length > 1 ? file.name : "", message: readableError(e) });
+          fail(file.name, e);
+          continue;
+        }
+        // нет сети, значит, не прочитать ни один PDF: ошибка одна на всех, ниже
+        const lib = await loadPdfJs();
+        try {
+          read.push(parseStatement(await readPdfLines(lib, data, (page, total) => setProgress({ ...at, page, total }))));
+        } catch (e) {
+          fail(file.name, e);
         }
       }
     } catch (e) {

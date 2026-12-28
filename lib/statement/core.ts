@@ -28,12 +28,22 @@ export interface StatementRow {
   text: string; // описание одной строкой
   group?: string; // категория, которую напечатал сам банк (Сбер)
   mcc?: string; // код вида магазина (Альфа)
+  side?: Side; // вторая сторона, если банк её назвал (расчётный счёт)
+}
+
+// Вторая сторона платёжного документа. На карте её приходится угадывать по
+// описанию, у расчётного счёта она записана отдельно
+export interface Side {
+  name: string;
+  why: string; // назначение платежа
+  bank?: string;
+  self?: boolean; // это сам владелец, тот же ИНН или то же имя
 }
 
 export interface Statement {
   bank: BankId;
-  // карта или счёт, вклад «Сейв», кредитная карта
-  kind: "card" | "deposit" | "credit_card";
+  // карта или счёт, вклад «Сейв», кредитная карта, расчётный счёт
+  kind: "card" | "deposit" | "credit_card" | "business";
   from: string;
   to: string;
   // Т-Банк остатков в справке не печатает
@@ -126,11 +136,12 @@ export function fingerprint(str: string): string {
 
 // Ключ не зависит от того, как описание легло на строки: переносы и пробелы
 // выброшены. Одинаковые строки (две поездки в одну минуту на одну сумму)
-// различает порядковый номер. Первая буква это банк.
-export function assignKeys(rows: Row[], letter: string): StatementRow[] {
+// различает порядковый номер. Первая буква это банк. У платёжных документов
+// вместо описания берётся их номер.
+export function assignKeys(rows: Row[], letter: string, nameOf = (r: Row) => r.text): StatementRow[] {
   const seen = new Map<string, number>();
   return rows.map((r) => {
-    const squeezed = r.text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]/gu, "");
+    const squeezed = nameOf(r).toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]/gu, "");
     const day = r.date.slice(2).replace(/-/g, "");
     const time = (r.time ?? "").replace(":", "");
     const base = `${letter}${day}${time ? `-${time}` : ""}-${fingerprint(`${r.kop}|${squeezed}`)}`;
@@ -274,7 +285,7 @@ const CAPS = "[А-ЯЁ]{2,}(?:-[А-ЯЁ]{2,})?";
 const LABEL =
   "(?:Клиент|Владелец(?: сч[её]та)?|Держатель карты|ФИО|Заказчик|Выдана?|Уважаемый|Уважаемая)";
 
-function title(name: string): string {
+export function title(name: string): string {
   return name
     .toLowerCase()
     .replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
@@ -310,11 +321,14 @@ export function findOwner(head: PdfLine[]): string {
   return "";
 }
 
-// Последние четыре цифры двадцатизначного номера счёта, середина бывает закрыта
-// звёздочками
-export function accountTail(flat: string): string | undefined {
+// Двадцатизначный номер счёта из шапки, середина бывает закрыта звёздочками
+export function accountNumber(flat: string): string | undefined {
   const m = /(?:^|[^\d])(4\d{4}) ?(\d{3}) ?([\d*•]) ?([\d*•]{4}) ?([\d*•]{3}\d{4})(?!\d)/.exec(flat);
-  return m ? m[5].slice(-4) : undefined;
+  return m ? m.slice(1).join("") : undefined;
+}
+
+export function accountTail(flat: string): string | undefined {
+  return accountNumber(flat)?.slice(-4);
 }
 
 // Для проверок и строк без координат: каждая строка текста отдельной строкой PDF

@@ -3,7 +3,7 @@
 // перевод себе, наличные. Место узнаём по тексту, у Сбера помогает его
 // категория, у Альфы код вида магазина.
 import { OpType } from "../types";
-import { BankId, StatementRow } from "./core";
+import { BankId, Side, StatementRow, title } from "./core";
 
 export type MoveKind =
   | "shop" // оплата в магазине или сервисе
@@ -26,6 +26,9 @@ export interface Described {
   bank?: string; // банк второй стороны перевода
   phone?: string; // телефон второй стороны, в данные не попадает
   guess?: Guess; // категория по подсказке банка, когда место незнакомое
+  // кто на другой стороне, известно точно: сам владелец или точно не он
+  mine?: boolean;
+  business?: boolean; // деньги с расчётного счёта: своего или другого ИП
 }
 
 export interface Guess {
@@ -84,7 +87,7 @@ const KNOWN: KnownPlace[] = [
   work(stem("openai|chatgpt|midjourney|perplexity"), "Нейросети", AI),
   work(word("profi|profi\\.?ru|профи|профи\\.?ру"), "Profi", PROFI),
   work(stem("selectel|селектел"), "Selectel", HOST),
-  work(stem("reg[. ]?ru|рег[. ]?ру|timeweb|таймвеб|beget|бегет|ru-?center|nic[. ]?ru"), "Хостинг и домены", HOST),
+  work(stem("reg[. ]?ru|рег[. ]?ру|timeweb|таймв[еэ]б|beget|бегет|ru-?center|nic[. ]?ru"), "Хостинг и домены", HOST),
 
   personal(stem(`${YA}(?:eda|еда)`), "Яндекс еда", CAFE),
   personal(word("eda|delivery ?club|деливери"), "Яндекс еда", CAFE),
@@ -152,8 +155,12 @@ const KNOWN: KnownPlace[] = [
   personal(stem("steam|playstation|xbox|cyber|кибер|kiber|компьютерн"), "Игры", MISC),
   personal(word("psn|games?|игры"), "Игры", MISC),
   personal(stem("kinoteatr|кинотеатр|kinomax|киномакс|cinema"), "Кинотеатр", MISC),
-  personal(stem("gosuslugi|госуслуг|штраф|shtraf|gibdd|гибдд|налог"), "Госуслуги", MISC),
+  personal(stem("gosuslugi|госуслуг|штраф|shtraf|gibdd|гибдд"), "Госуслуги", MISC),
+  personal(stem("налог|nalog|казначейств|ифнс|фнс"), "Налог", MISC),
 ];
+
+// «безналичный расчёт» это не наличные
+const CASH = /(?:^|[^а-яё])наличн|банкомат/i;
 
 const PHONE = /(?:\+?7|\b8)[\s(]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/g;
 
@@ -276,6 +283,40 @@ function fullName(raw: string): string {
   return words.join(" ");
 }
 
+const IP = /(^|[\s(,])(?:ип|индивидуальн\S* предпринимател\S*)(?=[\s),]|$)/gi;
+const PATRONYMIC = /(?:вич|вна|ична|оглы|кызы)$/i;
+
+// «ИП Петрова Зоя Сергеевна», «ПЕТРОВА ЗОЯ СЕРГЕЕВНА (ИП)», «ПАО СБЕРБАНК//Петрова
+// Зоя Сергеевна//адрес//» → «Петрова Зоя Сергеевна». Организация даёт пустую
+// строку: без отчества человеком считаем только ИП
+export function fullPerson(raw: string): string {
+  for (const part of raw.split("//")) {
+    const bare = part.replace(IP, "$1");
+    const words = bare
+      .replace(/[()«»"“”,]/g, " ")
+      .replace(/\.(?=\p{L})/gu, ". ")
+      .trim()
+      .split(/\s+/);
+    if (words.length < 2 || words.length > 4 || !words.every((w) => /^\p{L}[\p{L}-]*\.?$/u.test(w))) continue;
+    if (/^(?:ооо|ао|пао|оао|зао)$/i.test(words[0])) continue;
+    const at = [2, 3, 1].find((i) => PATRONYMIC.test(words[i] ?? ""));
+    if (at === undefined && bare === part) continue;
+    // «Зоя Сергеевна Петрова», фамилию вперёд
+    if (at === 1 && words.length === 3) words.unshift(words.pop()!);
+    return title(words.join(" "));
+  }
+  return "";
+}
+
+// «Петрова Зоя Сергеевна» → «Зоя Сергеевна П.», как печатают карты. Тогда
+// один человек на карте и на расчётном счёте это одно место
+function named(full: string): Pick<Described, "place" | "label"> {
+  const [last, first, ...rest] = full.split(" ");
+  if (/^\p{L}\.$/u.test(first)) return { place: placeKey(full), label: `${last} ${first}` };
+  const name = [first, ...rest, `${last[0]}.`].join(" ");
+  return { place: placeKey(name), label: personLabel(name) };
+}
+
 // «Иван Тестовый И., +7 900 000-00-00, Т-Банк» → имя и банк
 function person(rest: string): Described | null {
   const phone = rest.match(PHONE)?.[0].replace(/\D/g, "").slice(-10);
@@ -285,11 +326,14 @@ function person(rest: string): Described | null {
     .map((p) => p.trim())
     .filter(Boolean);
   if (!parts.length) return null;
-  // сторона-организация это не человек
-  if (/(^|\s)(ооо|ип|ао|пао|оао|зао)(\s|$)/i.test(parts[0])) return null;
+  const bank = parts.length > 1 ? parts[parts.length - 1] : undefined;
+  // ИП это человек со своего расчётного счёта, организация нет
+  if (/(^|\s)(ооо|ип|ао|пао|оао|зао)(\s|$)/i.test(parts[0])) {
+    const full = fullPerson(parts[0]);
+    return full ? { kind: "person", ...named(full), business: true, ...(bank ? { bank } : {}), ...(phone ? { phone } : {}) } : null;
+  }
   const name = fullName(parts[0]);
   if (!/^\p{Lu}/u.test(name) || /\d/.test(name)) return null;
-  const bank = parts.length > 1 ? parts[parts.length - 1] : undefined;
   return {
     kind: "person",
     place: placeKey(name),
@@ -299,12 +343,26 @@ function person(rest: string): Described | null {
   };
 }
 
-export function describeRow(row: Pick<StatementRow, "text" | "kop" | "group" | "mcc">, bank: BankId): Described {
+export function describeRow(row: Pick<StatementRow, "text" | "kop" | "group" | "mcc" | "side">, bank: BankId): Described {
+  if (row.side) return businessRow(row.side, row.kop, bank);
   return describe(row.text, row.kop, { bank, group: row.group, mcc: row.mcc });
 }
 
+// «Перевод собственных средств», «на личные нужды», «доход от предпринимательской
+// деятельности». Так подписывают деньги, которые выводят с расчётного счёта. Имени
+// карта при этом не печатает, поэтому узнаём по словам
+const OWN_MONEY = new RegExp(
+  [
+    "(?:перевод|перечислени|пополнени|вывод|зачислени|выплат)\\S*(?: \\S+){0,4} (?:собственн|личн)\\S* (?:денежн\\S* )?(?:средств|нужд|расход|счет|счёт|карт)",
+    "^(?:собственн|личн)\\S* (?:денежн\\S* )?средств",
+    "от предпринимательск\\S* деятельн",
+  ].join("|"),
+  "i"
+);
+
 export function describe(text: string, kop: number, hint: Hint = {}): Described {
   const t = text.replace(/\s+/g, " ").trim();
+  if (OWN_MONEY.test(t)) return { kind: "own", place: "собственные средства", label: "Собственные средства", business: true };
   const d =
     (hint.bank === "sber"
       ? sber(t, kop, lower(hint.group ?? ""))
@@ -348,7 +406,7 @@ function sber(t: string, kop: number, group: string): Described | null {
 function tbank(t: string, kop: number): Described | null {
   let m: RegExpExecArray | null;
   if ((m = /^оплата (?:в |услуг |товаров )?(.+)$/i.exec(t))) return shop("shop", withoutCity(m[1]), "Оплата");
-  if (/наличн|банкомат|\batm\b/i.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
+  if (CASH.test(t) || /\batm\b/i.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
   if (/между (?:своими )?счетами|накопительн|копилк/i.test(t)) {
     return { kind: "own", place: "между своими счетами", label: "Между своими счетами" };
   }
@@ -380,6 +438,49 @@ function alfa(t: string, kop: number): Described | null {
   return null;
 }
 
+// ----- Расчётный счёт -----
+// Банк называет вторую сторону прямо, поэтому перевод себе здесь не догадка, а
+// заказчик точно не я. Назначение платежа люди пишут сами («сайт для кафе»), место
+// по нему не узнаём.
+function businessRow(side: Side, kop: number, bank: BankId): Described {
+  const { name, why } = side;
+  const from = side.bank ? { bank: side.bank } : {};
+  if (CASH.test(why) && (side.self || /банк/i.test(name))) return { kind: "cash", place: "наличные", label: "Наличные" };
+  if (side.self) return { kind: "own", place: "между своими счетами", label: "Между своими счетами", mine: true, ...from };
+  const mine = false;
+  if (/\d{4,6}[+*]{4,}\d{4}/.test(why)) {
+    const mcc = /MCC ?:? ?(\d{4})/i.exec(why)?.[1];
+    return { ...describe(why.replace(/\*{4,}/, "++++"), kop, { bank, ...(mcc ? { mcc } : {}) }), mine };
+  }
+  if (/банк/i.test(name)) {
+    if (kop < 0 && /комисси|плата за|абонент|обслуживани|пакет|тариф/i.test(why)) {
+      return { kind: "fee", place: "комиссия", label: "Комиссия банка", mine };
+    }
+    if (kop > 0 && /процент/i.test(why)) return { kind: "interest", place: "проценты", label: "Проценты", mine };
+    if (kop > 0 && /к[еэ]шб[еэ]к|cash ?back|бонус/i.test(why)) return { kind: "cashback", place: "кешбэк", label: "Кешбэк", mine };
+    if (/кредит|займ|погашени|задолженност|овердрафт/i.test(why)) {
+      return { kind: "credit", place: placeKey(why).slice(0, 60), label: "Кредит", mine };
+    }
+  }
+  const full = fullPerson(name);
+  if (full) return { kind: "person", ...named(full), mine, ...from };
+  const org = orgLabel(name);
+  const known = kop < 0 ? findKnown(name) : undefined;
+  if (kop > 0 && /^возврат/i.test(why)) return { kind: "refund", place: placeKey(org), label: `Возврат, ${org}`, mine };
+  return { kind: kop < 0 ? "shop" : "other", place: placeKey(org) || "без имени", label: known?.label ?? org, mine };
+}
+
+// «ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ "РОМАШКА"» → «Ромашка»
+const FORMS =
+  /(^|[\s"«(])(?:ооо|оао|зао|пао|нао|ао|ано|нко|общество с ограниченной ответственностью|(?:публичное |непубличное |открытое |закрытое )?акционерное общество|автономная некоммерческая организация)(?=[\s"»)]|$)/gi;
+function orgLabel(raw: string): string {
+  const quoted = /[«"“„]([^«»"“”„]{2,})[»"”]/.exec(raw)?.[1];
+  const name = (quoted ?? raw.split("//")[0].replace(FORMS, "$1").replace(/[«»"“”„]/g, " ")).replace(/\s+/g, " ").trim();
+  const calm = /\p{Ll}/u.test(name) ? name : name.toLowerCase();
+  const short = calm.length > 40 ? `${calm.slice(0, 40).replace(/\s+\S*$/, "")}` : calm;
+  return short ? short[0].toUpperCase() + short.slice(1) : "Без имени";
+}
+
 // ----- Общие слова и Яндекс -----
 function common(t: string, kop: number): Described {
   let m: RegExpExecArray | null;
@@ -403,7 +504,7 @@ function common(t: string, kop: number): Described {
   if ((m = /^(?:оплата|покупка)(?: товаров и услуг| товаров| услуг)?[\s,:]+(.*)$/i.exec(t))) {
     return shop("shop", m[1], "Оплата");
   }
-  if (/наличн|банкомат/i.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
+  if (CASH.test(t)) return { kind: "cash", place: "наличные", label: "Наличные" };
   if (/к[еэ]шб[еэ]к|балл/i.test(t)) return { kind: "cashback", place: "кешбэк", label: "Кешбэк" };
   if (/процент/i.test(t) && kop > 0) return { kind: "interest", place: "проценты", label: "Проценты" };
   if (/сплит/i.test(t)) return { kind: "credit", place: "сплит", label: "Сплит" };
@@ -427,7 +528,7 @@ const SHORT_NAMES: Record<string, string> = {
   стас: "станислав", слава: "вячеслав", тема: "артем", андрюха: "андрей", кирюха: "кирилл", илюха: "илья",
   федя: "федор", гриша: "григорий", леня: "леонид", витя: "виктор", петя: "петр", ваня: "иван", валера: "валерий",
   настя: "анастасия", катя: "екатерина", лена: "елена", оля: "ольга", таня: "татьяна", наташа: "наталья",
-  маша: "мария", аня: "анна", даша: "дарья", света: "светлана", ира: "ирина", юля: "юлия", ксюша: "ксения",
+  маша: "мария", аня: "анна", даша: "дарья", света: "светлана", ира: "ирина", юля: "юлия", ксюша: "зоя",
   вика: "виктория", рита: "маргарита", соня: "софья", лиза: "елизавета", галя: "галина", люда: "людмила",
   люба: "любовь", надя: "надежда", оксана: "оксана", лера: "валерия", поля: "полина", алла: "алла",
 };

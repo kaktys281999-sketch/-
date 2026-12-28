@@ -1,6 +1,6 @@
 // Разбор выписки: чей это документ, решаем по тексту, дальше работает разбор
 // своего банка (lib/statement/banks). Всё это чистые функции от строк PDF.
-import { lineText, normalizeSpaces, PdfLine, Statement, StatementError } from "./core";
+import { accountNumber, lineText, normalizeSpaces, PdfLine, Statement, StatementError } from "./core";
 import { isAlfa, parseAlfa } from "./banks/alfa";
 import { isSber, parseSber } from "./banks/sber";
 import { isTbank, parseTbank } from "./banks/tbank";
@@ -17,6 +17,9 @@ export function parseStatement(lines: PdfLine[]): Statement {
     );
   }
   const flat = normalizeSpaces(texts.join(" "));
+  // счета ИП и компаний. В PDF у каждого банка они свои, а формат 1С один на всех
+  const own = accountNumber(normalizeSpaces(texts.slice(0, 30).join(" ")));
+  if (own && /^40[78]0[23]/.test(own)) throw new StatementError("not-statement", BUSINESS_PDF);
   if (isYandex(flat)) return parseYandex(lines);
   if (isSber(flat)) return parseSber(lines);
   if (isTbank(flat)) return parseTbank(lines);
@@ -24,12 +27,15 @@ export function parseStatement(lines: PdfLine[]): Statement {
   throw new StatementError("not-statement", otherDocument(flat));
 }
 
+const BUSINESS_PDF =
+  "Это выписка расчётного счёта. Скачайте её в интернет-банке в формате 1С, файл .txt, такой приложение читает";
+
 // Документ того же банка, но не тот: подсказываем, какой нужен
 function otherDocument(flat: string): string {
   if (/сбербанк|sberbank/i.test(flat)) {
     return "Это другой документ Сбера. Нужна «Выписка по счёту» карты или платёжного счёта, раздел «Выписки и справки»";
   }
-  if (/т-?банк|тинькофф|tbank/i.test(flat)) {
+  if (/(?:^|[^а-яё])т-?банк|тинькофф|tbank/i.test(flat)) {
     return "Это другой документ Т-Банка. Нужна «Справка о движении средств»";
   }
   if (/альфа-?банк|alfabank/i.test(flat)) {
@@ -38,5 +44,5 @@ function otherDocument(flat: string): string {
   if (/яндекс/i.test(flat)) {
     return "Это другой документ Яндекса. Нужна «Выписка по договору», Яндекс Пэй, раздел «Справки»";
   }
-  return "Такую выписку приложение пока не знает. Подходят PDF из Яндекс Пэй, Сбера, Т-Банка и Альфы";
+  return "Такую выписку приложение пока не знает. Подходят PDF из Яндекс Пэй, Сбера, Т-Банка и Альфы, а для расчётного счёта файл 1С";
 }

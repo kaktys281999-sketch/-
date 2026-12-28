@@ -179,7 +179,8 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
               <div className="px-5 pb-3 pt-1">
                 <div className="mb-2 text-[12px] leading-snug text-dim">
                   Выписка {BANK_NAME[st.bank]}
-                  {st.tail ? `, счёт на ··${st.tail}` : ""}, {ops(st.rows.length)}. К какому счёту отнести
+                  {st.tail ? `, ${st.kind === "business" ? "расчётный " : ""}счёт на ··${st.tail}` : ""}, {ops(st.rows.length)}. К какому
+                  счёту отнести
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {fits.map((a) => (

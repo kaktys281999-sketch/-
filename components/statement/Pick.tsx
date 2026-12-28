@@ -4,13 +4,16 @@ import { useRef, useState } from "react";
 import { AppState } from "@/lib/types";
 import { addDaysISO, formatDateShort, monthKeyFromISO } from "@/lib/format";
 import { BANK_NAME, BankId } from "@/lib/statement/core";
+import { isBusiness } from "@/lib/statement/owner";
 import { loadedBatches } from "@/lib/statement/apply";
 import { Card } from "../ui";
 import { cap, ops, periodText } from "./parts";
 
 // Где лежит выписка в приложении каждого банка. Проверено по описаниям банков
-// и справочникам 24.12.2026
-const WHERE: { id: BankId; steps: string[]; name: string }[] = [
+// и справочникам 24.12.2026. У расчётного счёта путь в каждом банке свой, общий
+// только формат
+type Source = BankId | "business";
+const WHERE: { id: Source; steps: string[]; name: string }[] = [
   {
     id: "yandex",
     name: "Яндекс",
@@ -31,6 +34,11 @@ const WHERE: { id: BankId; steps: string[]; name: string }[] = [
     name: "Альфа",
     steps: ["Приложение Альфы, профиль, «Справки и выписки»", "«По счёту», потом «Выписка по счёту»"],
   },
+  {
+    id: "business",
+    name: "Расчётный счёт",
+    steps: ["Интернет-банк для бизнеса, удобнее с компьютера", "Выписка по счёту в формате 1С, это файл .txt"],
+  },
 ];
 
 export function Pick({
@@ -46,7 +54,7 @@ export function Pick({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [confirmUndo, setConfirmUndo] = useState<string | null>(null);
-  const [bank, setBank] = useState<BankId>("yandex");
+  const [bank, setBank] = useState<Source>("yandex");
   const history = loadedBatches(state).slice(0, 5);
   const where = WHERE.find((w) => w.id === bank)!;
   const from = startFor(state, bank);
@@ -66,7 +74,7 @@ export function Pick({
           ref={input}
           type="file"
           multiple
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,text/plain,.txt"
           className="sr-only"
           aria-label="Файлы выписок"
           onChange={(e) => {
@@ -80,16 +88,16 @@ export function Pick({
           onClick={() => input.current?.click()}
           className="k k--i btn-primary mt-4 min-h-[52px] w-full text-[16px]"
         >
-          Выбрать PDF
+          Выбрать файлы
         </button>
-        <p className="mt-3 text-center text-[13px] text-dim">
-          Файлы остаются на вашем устройстве
+        <p className="mt-3 text-center text-[13px] leading-snug text-dim">
+          PDF для карт, файл 1С для расчётного счёта. Файлы остаются на вашем устройстве
         </p>
       </Card>
 
       <Card className="!px-0 !py-4">
         <div className="zag">Где взять</div>
-        <div className="mt-2.5 grid grid-cols-4 gap-1.5" role="tablist" aria-label="Банк">
+        <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="tablist" aria-label="Банк">
           {WHERE.map((w) => (
             <button
               key={w.id}
@@ -97,7 +105,7 @@ export function Pick({
               role="tab"
               aria-selected={bank === w.id}
               onClick={() => setBank(w.id)}
-              className={`min-h-[40px] px-1 text-[14px] font-medium ${bank === w.id ? "k on chip" : "k chip"}`}
+              className={`min-h-[40px] px-1 text-[14px] font-medium ${w.id === "business" ? "col-span-2" : ""} ${bank === w.id ? "k on chip" : "k chip"}`}
             >
               {w.name}
             </button>
@@ -108,7 +116,9 @@ export function Pick({
             ...where.steps,
             from
               ? `Период с ${formatDateShort(from)} по вчера, файл сохраните в «Файлы»`
-              : "Период по вчера, файл сохраните в «Файлы»",
+              : bank === "business"
+                ? "Период с открытия счёта по вчера, файл сохраните в «Файлы»"
+                : "Период по вчера, файл сохраните в «Файлы»",
           ].map((t, i) => (
             <li key={t} className="flex gap-3 text-[15px] leading-snug">
               <span className="num w-6 shrink-0 text-[20px] leading-none">{i + 1}</span>
@@ -182,13 +192,15 @@ export function FileErrors({ errors }: { errors: { name: string; message: string
 // С запасом в 5 дней: банк проводит покупки позже, а загруженное не задвоится.
 // Банк ещё не загружали, тогда с первого месяца, когда учёт вёлся по-настоящему,
 // на нём приложение научится категориям
-function startFor(state: AppState, bank: BankId): string | null {
+function startFor(state: AppState, bank: Source): string | null {
+  const business = new Set(state.accounts.filter(isBusiness).map((a) => a.id));
   const last = (state.bankImports ?? [])
-    .filter((i) => !i.undone && (i.bank ?? "yandex") === bank)
+    .filter((i) => !i.undone && (business.has(i.accountId) ? "business" : (i.bank ?? "yandex")) === bank)
     .map((i) => i.to)
     .sort()
     .slice(-1)[0];
   if (last) return addDaysISO(last, -5);
+  if (bank === "business") return null;
   const counts = new Map<string, number>();
   for (const o of state.operations) {
     if (!o.deleted) counts.set(monthKeyFromISO(o.date), (counts.get(monthKeyFromISO(o.date)) ?? 0) + 1);

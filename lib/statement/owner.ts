@@ -7,7 +7,8 @@ import { Described, lower } from "./places";
 // Банк по тексту выписки («Т-Банк», «Сбербанк Онлайн») и по имени счёта
 const BANKS: { id: string; inText: RegExp; inName: RegExp }[] = [
   { id: "sber", inText: /сбер|sber|сбп сб/, inName: /сбер/ },
-  { id: "tbank", inText: /т-?банк|тинькофф|tinkoff|t-?bank/, inName: /т-?банк|тинькофф|tinkoff/ },
+  // отдельным словом: в «интернет-банк» тоже есть «т-банк»
+  { id: "tbank", inText: /(?:^|[^а-яa-z])(?:т-?банк|t-?bank)|тинькофф|tinkoff/, inName: /(?:^|[^а-яa-z])т-?банк|тинькофф|tinkoff/ },
   { id: "alfa", inText: /альфа|alfa/, inName: /альфа|alfa/ },
   { id: "yandex", inText: /яндекс|yandex/, inName: /яндекс|yandex/ },
   { id: "vtb", inText: /втб|vtb/, inName: /втб/ },
@@ -21,7 +22,11 @@ export function bankIdOf(text: string | undefined): string | null {
 }
 
 // Расчётный счёт и накопления это не карта, выписка по карте не про них
-const NOT_CARD = /расч[её]тн|бизнес|(?:^|\s)ип(?:\s|$)|вклад|накоп|копилк/i;
+const BUSINESS = /расч[её]тн|бизнес|(?:^|\s)ип(?:\s|$)/i;
+const SAVINGS = /вклад|накоп|копилк|сейв/i;
+const NOT_CARD = new RegExp(`${BUSINESS.source}|${SAVINGS.source}`, "i");
+
+export const isBusiness = (a: Pick<Account, "name">) => BUSINESS.test(a.name);
 
 function accountsOfBank(accounts: Account[], bank: string): Account[] {
   const rule = BANKS.find((b) => b.id === bank);
@@ -35,6 +40,13 @@ export function accountByBank(accounts: Account[], bankText: string, exceptId: s
   const id = bankIdOf(bankText);
   if (!id) return null;
   return accountsOfBank(accounts, id).find((a) => a.id !== exceptId && a.kind !== "credit_card")?.id ?? null;
+}
+
+// Свой расчётный счёт. Банк назван, значит, в этом банке
+export function businessAccount(accounts: Account[], bankText: string | undefined, exceptId: string): string | null {
+  const id = bankIdOf(bankText);
+  const list = id ? accountsOfBank(accounts, id) : accounts;
+  return list.find((a) => a.id !== exceptId && isBusiness(a))?.id ?? null;
 }
 
 // Счёт, к которому относится выписка. Сначала помним по прошлой загрузке, потом
@@ -53,20 +65,21 @@ export function accountFor(state: AppState, st: Statement, busy: ReadonlySet<str
       .map((i) => i.accountId)
   );
   const credit = st.kind === "credit_card";
-  const deposit = st.kind === "deposit";
   const found = accountsOfBank(state.accounts, st.bank).find(
     (a) =>
       (a.kind === "credit_card") === credit &&
       !busy.has(a.id) &&
       !taken.has(a.id) &&
-      (deposit ? NOT_CARD.test(a.name) : true)
+      // выписка карты на расчётный счёт не ложится и наоборот
+      isBusiness(a) === (st.kind === "business") &&
+      (st.kind === "deposit" ? SAVINGS.test(a.name) : true)
   );
   return found?.id ?? null;
 }
 
 export function newAccountName(state: AppState, st: Statement): string {
-  const base =
-    st.kind === "credit_card" ? `${BANK_NAME[st.bank]}, кредитка` : st.kind === "deposit" ? "Сейв" : BANK_NAME[st.bank];
+  const bank = BANK_NAME[st.bank];
+  const base = { credit_card: `${bank}, кредитка`, deposit: "Сейв", business: `${bank}, расчётный`, card: bank }[st.kind];
   const names = new Set(state.accounts.map((a) => lower(a.name)));
   if (!names.has(lower(base))) return base;
   return st.tail ? `${base} ··${st.tail}` : `${base} 2`;
@@ -105,6 +118,7 @@ export function ownerOf(list: { statement: Statement; about: Described[] }[]): O
 
 // Переводит ли владелец сам себе: да, нет (это другой человек) или неизвестно
 export function selfTransfer(d: Described, who: Owner): boolean | null {
+  if (d.mine !== undefined) return d.mine;
   if (d.kind === "own") return true;
   if (d.kind === "person") return who.name ? isOwner(d.place, who.name) : null;
   return d.phone && who.phones.has(d.phone) ? true : null;

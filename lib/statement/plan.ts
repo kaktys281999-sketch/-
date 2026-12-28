@@ -16,7 +16,7 @@ import { addDaysISO, monthKeyFromISO, shiftMonth } from "../format";
 import { Statement, StatementRow } from "./core";
 import { Described, describeRow, findKnown, lower, MoveKind, placeKey, sameName, similarity } from "./places";
 import { dayDiff, matchRows, Memory, memoryKey, Move, movesOf, PlaceMemory, remember, top } from "./match";
-import { accountByBank, isOwner, Owner, ownerOf, selfTransfer } from "./owner";
+import { accountByBank, businessAccount, isBusiness, isOwner, Owner, ownerOf, selfTransfer } from "./owner";
 import { joinEarlier, matchElsewhere, pairTransfers } from "./pairs";
 
 export { isOwner, placeKey };
@@ -121,6 +121,7 @@ export const NO_CHOICES: Choices = { groups: {}, rows: {}, includeOld: false };
 
 const MISC = "Остальное / разное";
 export const OTHER_INCOME = "Прочий доход";
+const PROJECT_INCOME = "Проектные выплаты";
 
 export function refsOf(link: Pick<BankRow, "to">): string[] {
   return link.to.split(" ").filter(Boolean);
@@ -388,18 +389,24 @@ function suggest(
     category,
     note,
   });
-  const fallback = income ? op("income", OTHER_INCOME) : op("expense_personal", MISC);
+  // на расчётный счёт платят заказчики
+  const earned = row.side ? PROJECT_INCOME : OTHER_INCOME;
+  const fallback = income ? op("income", earned) : op("expense_personal", MISC);
   const toAccount = (otherId: string, sure: boolean) => ({
     target: { kind: "transfer", otherId, note: "" } as Target,
     sure,
   });
 
   if (selfTransfer(about, who)) {
-    const other = about.bank ? accountByBank(state.accounts, about.bank, accountId) : null;
+    // «ИП Иванов Иван Петрович», значит, со своего расчётного
+    const own = about.kind === "person" && about.business ? businessAccount(state.accounts, about.bank, accountId) : null;
+    const other = own ?? (about.bank ? accountByBank(state.accounts, about.bank, accountId) : null);
     if (other) return toAccount(other, true);
   }
 
-  const debt = about.kind === "person" || about.kind === "other" ? debtGuess(state, about, row.kop, known, memory) : null;
+  // долг на расчётный счёт не возвращают
+  const lends = (about.kind === "person" || about.kind === "other") && !(row.side && income);
+  const debt = lends ? debtGuess(state, about, row.kop, known, memory) : null;
   if (debt) return { target: debt, sure: false };
 
   if (known) {
@@ -442,14 +449,14 @@ function suggest(
     }
     case "person": {
       if (isOwner(about.place, who.name)) break; // себе, но банк не назван
-      // «Ксения Ш.» у банка и «Ксения» в заметке. Елена и Элана это разные люди
+      // «Зоя П.» у банка и «Зоя» в заметке. Похожие имена это разные люди
       const like = likeNote(income ? uses.income : uses.expense, about);
       if (like && like.score >= 0.95) {
         return { target: op(like.use.type, like.use.category, like.use.note), sure: false };
       }
       // Приход подписываем одним именем, как владелец подписывает сам. По этой
       // подписи «Моя система» узнаёт заказчика, «Ольга П.» она бы не узнала.
-      if (income) return { target: op("income", OTHER_INCOME, about.label.replace(/ \p{Lu}\.$/u, "")), sure: false };
+      if (income) return { target: op("income", earned, about.label.replace(/ \p{Lu}\.$/u, "")), sure: false };
       break;
     }
     default: {
@@ -466,7 +473,7 @@ function suggest(
           sure: like.score >= 0.85 && (like.use.total >= 2 || about.kind === "shop"),
         };
       }
-      const dict = findKnown(row.text);
+      const dict = findKnown(row.side ? row.side.name : row.text);
       if (dict) return { target: op(dict.type, dict.category, dict.label), sure: true };
       if (about.guess) return { target: op(about.guess.type, about.guess.category), sure: true };
     }
@@ -485,6 +492,8 @@ function elsewhereOfMine(state: AppState, plans: Plan[], r: PlanRow): Target {
   const cash = (a: Account) => a.id === "cash" || lower(a.name) === "наличные";
   const left = state.accounts.filter((a) => a.kind !== "credit_card" && !cash(a) && !seen.has(a.id));
   if (!left.length) return { kind: "skip" };
+  const business = r.about.business ? left.find(isBusiness) : undefined;
+  if (business) return { kind: "transfer", otherId: business.id, note: "" };
   const uses = (id: string) => state.operations.filter((o) => !o.deleted && (o.accountId === id || o.toAccountId === id)).length;
   const best = [...left].sort((a, b) => uses(b.id) - uses(a.id))[0];
   return { kind: "transfer", otherId: best.id, note: "" };
