@@ -12,7 +12,7 @@
     "test": "tsx lib/calc.test.ts && tsx lib/sync.test.ts && tsx lib/statement/statement.test.ts && tsx lib/statement/banks.test.ts"
   },
   "dependencies": {
-    "next": "15.5.27",
+    "next": "15.5.31",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
