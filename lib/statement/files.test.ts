@@ -15,7 +15,7 @@ import { mergeStatements } from "./merge";
 import { accountFor, isOwner, newAccountName } from "./owner";
 import { parseStatement, parseStatements } from "./parse";
 import { describe, describeRow, sameName } from "./places";
-import { Batch, buildBatch, NO_CHOICES, PlanRow, summarize, Target, targetOf } from "./plan";
+import { Batch, buildBatch, manualEra, NO_CHOICES, PlanRow, summarize, Target, targetOf } from "./plan";
 import { readFile } from "./read";
 import { readSheet, SheetRow } from "./sheet";
 import { unzip } from "./zip";
@@ -377,6 +377,14 @@ const INSIDE = "Перевод между счетами одного клиен
   eq(b.plans[0].rows.map((r) => [r.status, look(r.target)]), [["matched", "skip"], ["new", "credit"], ["new", "credit"]].map((x, i) => (i === 2 ? ["new", look(b.plans[0].rows[2].target)] : x)), "опоздавший и неполный платёж узнан по договору");
   const other = plan(app([], { credits: [{ ...loan, payments: [] }] } as never), [["yandex", stmt("yandex", [pay("2026-11-28", 12000, "20261028000000002222")])]]);
   eq([look(other.plans[0].rows[0].target), other.asks.map((a) => a.label)], ["Платёж по кредиту, ", ["Кредит ··2222"]], "про новый кредит спросим один раз");
+}
+
+// ----- До какого дня учёт вели руками -----
+{
+  const day = (id: string, d: number) => op(`${id}${d}`, `2026-11-${String(d).padStart(2, "0")}`, 100 + d, "Кофе");
+  const hand = [1, 2, 3, 4, 5, 6].map((d) => day("h", d));
+  const bot = [20, 21, 22, 23, 24, 25, 26].map((d) => day("bot-", d));
+  eq([manualEra(app(hand)), manualEra(app([...hand, ...bot]))], ["2026-11-06", "2026-11-06"], "сказанное боту границу не двигает");
 }
 
 // ----- Какой файл к какому счёту -----

@@ -232,7 +232,8 @@ export function manualEra(state: AppState): string | null {
   const days = new Map<string, number>();
   for (const o of state.operations) {
     if (o.deleted || o.time || o.recurringId || o.type === "transfer" || o.accountId === "cash") continue;
-    if (o.id.startsWith("bank-") || (firstImport && o.date > firstImport.to)) continue;
+    // записи загрузки и бота о ручном учёте не говорят
+    if (/^(?:bank|bot)-/.test(o.id) || (firstImport && o.date > firstImport.to)) continue;
     days.set(o.date, (days.get(o.date) ?? 0) + 1);
   }
   const sorted = [...days.keys()].sort();
