@@ -16,8 +16,8 @@ import { addDaysISO, monthKeyFromISO, shiftMonth } from "../format";
 import { Statement, StatementRow } from "./core";
 import { Described, describeRow, findKnown, lower, MoveKind, placeKey, sameName, similarity } from "./places";
 import { dayDiff, matchRows, Memory, memoryKey, Move, movesOf, PlaceMemory, remember, top } from "./match";
-import { accountByBank, businessAccount, isBusiness, isOwner, Owner, ownerOf, selfTransfer } from "./owner";
-import { joinEarlier, matchElsewhere, pairTransfers } from "./pairs";
+import { accountByBank, bankIdOf, businessAccount, insideAccount, isBusiness, isOwner, nameByPhone, Owner, ownerOf, selfTransfer, toSelfPlace } from "./owner";
+import { joinEarlier, matchElsewhere, matchOtherSide, pairTransfers } from "./pairs";
 
 export { isOwner, placeKey };
 
@@ -57,6 +57,7 @@ export interface PlanRow {
   group: string; // одно место и одно направление денег
   pair?: { accountId: string; key: string; lead: boolean };
   elsewhere?: string; // запись нашлась на другом счёте
+  undone?: boolean; // залог или отменённая покупка: деньги вернулись целиком
 }
 
 export interface AskGroup {
@@ -204,9 +205,12 @@ function noteUses(state: AppState): NoteUses {
 function likeNote(uses: NoteUse[], about: Described): { use: NoteUse; score: number } | null {
   let best: { use: NoteUse; score: number } | null = null;
   for (const use of uses) {
+    // у человека сверяем имя, а не отчество: «Роман Борисович» это не «Боря»
     const score =
-      about.kind === "person" && sameName(about.label, use.note)
-        ? 1
+      about.kind === "person"
+        ? sameName(about.label, use.note)
+          ? 1
+          : similarity(about.label.replace(/ \p{Lu}\.$/u, ""), use.note)
         : Math.max(similarity(about.place, use.note), similarity(about.label, use.note));
     if (score < 0.8) continue;
     if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && use.total > best.use.total)) {
@@ -248,8 +252,10 @@ export function plannedDay(rule: RecurringRule, month: string): string {
   return `${month}-${String(Math.min(Math.max(1, rule.dayOfMonth || 1), last)).padStart(2, "0")}`;
 }
 
+const NEVER_SUB = new Set<MoveKind>(["own", "cash", "credit", "interest", "cashback", "refund", "fee"]);
+
 // Строка, которой ещё нужно место: новая, не часть перевода
-const open = (r: PlanRow) => r.status === "new" && !r.pair && r.target.kind !== "join";
+const open = (r: PlanRow) => r.status === "new" && !r.pair && !r.undone && r.target.kind !== "join";
 
 function assignSubscriptions(state: AppState, rows: PlanRow[], from: string, to: string, memory: Memory): void {
   const live = new Set(state.operations.filter((o) => !o.deleted).map((o) => o.id));
@@ -275,6 +281,10 @@ function assignSubscriptions(state: AppState, rows: PlanRow[], from: string, to:
         const off = Math.abs(sum - rule.amount);
         const known = memory.get(r.group);
         const learned = known ? (known.rules.get(rule.id) ?? 0) / known.n : 0;
+        // перевод себе, наличные и проценты подпиской не бывают, если только её
+        // так и не платили раньше
+        if (!learned && NEVER_SUB.has(r.about.kind)) continue;
+        if (!learned && r.about.toSelf) continue;
         const named = Math.max(similarity(r.about.place, rule.title), similarity(r.about.label, rule.title));
         let score = 0;
         if (learned >= 0.4 && days <= 14 && off <= rule.amount * 0.5) score = 100 + learned * 20;
@@ -296,13 +306,36 @@ function assignSubscriptions(state: AppState, rows: PlanRow[], from: string, to:
   }
 }
 
+// Какой договор банка это какой кредит приложения. Видно по платежам, которые уже
+// узнаны среди записей, и по прошлым загрузкам
+function loansOf(state: AppState, rows: PlanRow[]): Map<string, string> {
+  const alive = new Set((state.credits ?? []).filter((c) => !c.deleted).map((c) => c.id));
+  const out = new Map<string, string>();
+  const see = (place: string, to: string) => {
+    const id = /(?:^| )creditpay:([^:]+):/.exec(to)?.[1];
+    if (id && alive.has(id) && /^кредит ··/.test(place)) out.set(place, id);
+  };
+  for (const l of Object.values(state.bankRows ?? {})) if (!l.off) see(l.place, l.to);
+  for (const r of rows) if (r.status === "matched") see(r.about.place, r.refs.join(" "));
+  return out;
+}
+
 function assignCredits(state: AppState, rows: PlanRow[]): void {
   const byDate = [...rows].sort((a, b) => (a.row.date < b.row.date ? -1 : a.row.date > b.row.date ? 1 : 0));
+  const loans = loansOf(state, rows);
+  for (const r of byDate) {
+    const creditId = r.about.loan ? loans.get(r.about.place) : undefined;
+    if (!creditId || !open(r) || r.row.kop >= 0) continue;
+    r.target = { kind: "credit", creditId };
+    r.sure = true;
+  }
   for (const c of state.credits ?? []) {
     if (c.deleted || c.payment <= 0) continue;
     let next = creditInstallments(c).paidCount;
     for (const r of byDate) {
       if (!open(r) || r.row.kop >= 0 || r.target.kind === "sub" || r.target.kind === "credit") continue;
+      // договор уже известен как другой кредит
+      if (r.about.loan && loans.has(r.about.place)) continue;
       if (next >= c.count) break;
       const due = c.paymentDates[next];
       if (!due) break;
@@ -373,12 +406,31 @@ function fromUse(use: string, note: string): Target | null {
   return { kind: "op", type: type as Exclude<OpType, "transfer">, category, note };
 }
 
+// Привычная заметка места, если это слова, а не случайное число. Одна странная
+// подпись из девяти чужое место не назовёт, а «Снюс» и «снюс» это одно и то же
+function usualNote(known: PlaceMemory): string | undefined {
+  const same = new Map<string, { note: string; n: number; top: number }>();
+  let all = 0;
+  for (const [note, n] of known.notes) {
+    if (!/\p{L}{2}/u.test(note)) continue;
+    all += n;
+    const e = same.get(noteKey(note)) ?? { note, n: 0, top: 0 };
+    e.n += n;
+    if (n > e.top) [e.note, e.top] = [note, n];
+    same.set(noteKey(note), e);
+  }
+  const best = [...same.values()].sort((a, b) => b.n - a.n)[0];
+  if (!best) return undefined;
+  return best.n >= (best.n > 1 ? all : known.n) * 0.4 ? best.note : undefined;
+}
+
 function suggest(
   state: AppState,
   who: Owner,
   r: PlanRow,
   memory: Memory,
-  uses: NoteUses
+  uses: NoteUses,
+  inside: string | null // второй счёт в том же банке
 ): { target: Target; sure: boolean } {
   const { about, row, accountId } = r;
   const known = memory.get(r.group);
@@ -397,6 +449,7 @@ function suggest(
     sure,
   });
 
+  if (about.inside) return inside ? toAccount(inside, true) : { target: { kind: "skip" }, sure: false };
   if (selfTransfer(about, who)) {
     // «ИП Иванов Иван Петрович», значит, со своего расчётного
     const own = about.kind === "person" && about.business ? businessAccount(state.accounts, about.bank, accountId) : null;
@@ -412,8 +465,7 @@ function suggest(
   if (known) {
     const use = top(known.uses)!;
     const share = use.n / known.n;
-    // привычная заметка, если это слова, а не случайное число
-    const usual = [...known.notes].filter(([n]) => /\p{L}{2}/u.test(n)).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const usual = usualNote(known);
     const own = about.kind === "own" || use.value.startsWith("transfer");
     const target = fromUse(use.value, usual ?? (own ? "" : about.label));
     if (target) {
@@ -438,9 +490,9 @@ function suggest(
     case "fee":
       return { target: op("expense_personal", MISC), sure: true };
     case "credit": {
-      const card = /сплит/i.test(row.text)
-        ? state.accounts.find((a) => a.kind === "credit_card" && /сплит/i.test(a.name))
-        : undefined;
+      const cards = state.accounts.filter((a) => a.kind === "credit_card" && a.id !== accountId);
+      const split = cards.find((a) => /сплит/i.test(a.name));
+      const card = /сплит/i.test(row.text) || about.card ? (split ?? (cards.length === 1 ? cards[0] : undefined)) : undefined;
       if (card && !income) return toAccount(card.id, true);
       return {
         target: income ? op("credit_loan", "Получен кредит", "") : op("credit_loan", "Платёж по кредиту", ""),
@@ -499,6 +551,48 @@ function elsewhereOfMine(state: AppState, plans: Plan[], r: PlanRow): Target {
   return { kind: "transfer", otherId: best.id, note: "" };
 }
 
+// Самокат берёт залог и через час возвращает, отменённую покупку возвращают в тот
+// же день. Это не доход и не трата, обе строки только запоминаем
+const UNDO_DAYS = 3;
+function skipDeposits(plans: Plan[]): void {
+  for (const { rows } of plans) {
+    const paid = rows.filter((r) => (r.status === "new" || r.status === "old") && !r.pair && r.row.kop < 0 && r.about.kind === "shop");
+    for (const back of rows) {
+      if ((back.status !== "new" && back.status !== "old") || back.pair || back.about.kind !== "refund") continue;
+      const i = paid.findIndex((r) => {
+        const days = dayDiff(back.row.date, r.row.date);
+        return r.row.kop === -back.row.kop && r.about.place === back.about.place && r.status === back.status && days >= 0 && days <= UNDO_DAYS;
+      });
+      if (i < 0) continue;
+      for (const r of [back, paid[i]]) {
+        r.undone = true;
+        r.target = { kind: "skip" };
+        r.sure = true;
+      }
+      paid.splice(i, 1);
+    }
+  }
+}
+
+// Память говорит «это перевод с Яндекса», а выписка Яндекса за этот день есть, и
+// такой строки в ней нет. Верим выписке. Край периода не в счёт: банк проводит
+// перевод и на следующий день
+function shownBy(plans: Plan[], r: PlanRow, otherId: string): boolean {
+  const other = plans.find((p) => p.accountId === otherId);
+  if (!other || otherId === r.accountId) return true;
+  return dayDiff(r.row.date, other.statement.from) < 1 || dayDiff(other.statement.to, r.row.date) < 1;
+}
+
+function plainTarget(r: PlanRow): Target {
+  const income = r.row.kop > 0;
+  return {
+    kind: "op",
+    type: income ? "income" : "expense_personal",
+    category: income ? OTHER_INCOME : MISC,
+    note: r.about.label,
+  };
+}
+
 // ----- План -----
 
 export function buildPlan(state: AppState, statement: Statement, accountId: string): Plan {
@@ -525,11 +619,9 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
   const memory = memoryFromLinks(state);
   const era = manualEra(state);
 
-  const described = parts.map(({ statement }) => ({
-    statement,
-    about: statement.rows.map((row) => describeRow(row, statement.bank)),
-  }));
-  const who = ownerOf(described);
+  const raw = nameByPhone(parts.map(({ statement }) => statement.rows.map((row) => describeRow(row, statement.bank))));
+  const who = ownerOf(parts.map(({ statement }, i) => ({ statement, about: raw[i] })));
+  const described = raw.map((about) => ({ about: about.map((d) => toSelfPlace(d, who)) }));
 
   const plans = parts.map(({ statement: st, account }, p): Plan => {
     const rows = st.rows.map((row, i): PlanRow => {
@@ -592,21 +684,42 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
     }
   }
   pairTransfers(plans, who, apart);
+  const transfers = new Set(state.operations.filter((o) => o.type === "transfer").map((o) => `op:${o.id}`));
+  matchOtherSide(plans, who, (ref) => transfers.has(ref));
   joinEarlier(state, plans, who, linkedBy);
 
   const all = plans.flatMap((p) => p.rows);
+  // Сбер знает, что это супермаркет, а Яндекс про то же место молчит
+  const guesses = new Map(all.flatMap((r) => (r.about.guess ? [[r.about.place, r.about.guess] as const] : [])));
+  for (const r of all) {
+    const guess = r.about.guess ? undefined : guesses.get(r.about.place);
+    if (guess && r.about.kind === "shop" && r.row.kop < 0) r.about = { ...r.about, guess };
+  }
+  skipDeposits(plans);
   const uses = noteUses(state);
+  // счета, у которых есть своя выписка: перевод на них уже сложился бы в пару
+  const taken = new Set(plans.map((p) => p.accountId));
   const cache = new Map<string, { target: Target; sure: boolean }>();
   for (const r of all) {
-    if ((r.status !== "new" && r.status !== "old") || r.pair || r.target.kind === "join") continue;
+    if ((r.status !== "new" && r.status !== "old") || r.pair || r.undone || r.target.kind === "join") continue;
     const key = `${r.accountId}|${r.group}|${r.about.bank ?? ""}`;
     let s = cache.get(key);
     if (!s) {
-      s = suggest(state, who, r, memory, uses);
+      const bank = plans.find((p) => p.accountId === r.accountId)!.statement.bank;
+      s = suggest(state, who, r, memory, uses, insideAccount(state.accounts, bank, taken));
       cache.set(key, s);
     }
     // себе, но куда, банк не напечатал: зависит от дня, поэтому не в кеше
-    if (!s.sure && selfTransfer(r.about, who)) s = { target: elsewhereOfMine(state, plans, r), sure: false };
+    if (!s.sure && !r.about.inside && selfTransfer(r.about, who)) {
+      const named = r.about.bank ? bankIdOf(r.about.bank) || r.about.toSelf : null;
+      // банк назван, а счёта в нём нет: деньги ушли из учёта. Как такие переводы
+      // записывали раньше, уже подсказала память
+      if (!named) s = { target: elsewhereOfMine(state, plans, r), sure: false };
+      else if (s.target.kind === "op" && !memory.has(r.group)) s = { target: { kind: "skip" }, sure: false };
+    }
+    if (s.target.kind === "transfer" && !shownBy(plans, r, s.target.otherId)) {
+      s = { target: r.about.toSelf ? { kind: "skip" } : plainTarget(r), sure: false };
+    }
     r.target = s.target;
     r.sure = s.sure;
   }
@@ -615,8 +728,22 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
   if (from && to) assignSubscriptions(state, all, from, to, memory);
   assignCredits(state, all);
 
+  quietSmall(all);
   for (const plan of plans) plan.asks = askGroups(plan.rows);
   return { plans, asks: plans.length === 1 ? plans[0].asks : askGroups(all) };
+}
+
+// Незнакомый ларёк, где за всё время оставили меньше тысячи, вопроса не стоит. Это
+// ложится в «Остальное», поправить можно в списке. Про людей спросим всегда, там
+// бывает долг
+const SMALL_KOP = 100000;
+const QUIET = new Set<MoveKind>(["shop", "other"]);
+function quietSmall(rows: PlanRow[]): void {
+  const total = new Map<string, number>();
+  const small = (r: PlanRow) =>
+    r.status === "new" && !r.sure && !r.about.toSelf && r.row.kop < 0 && QUIET.has(r.about.kind) && r.target.kind === "op";
+  for (const r of rows) if (small(r)) total.set(r.group, (total.get(r.group) ?? 0) - r.row.kop);
+  for (const r of rows) if (small(r) && total.get(r.group)! < SMALL_KOP) r.sure = true;
 }
 
 function askGroups(rows: PlanRow[]): AskGroup[] {

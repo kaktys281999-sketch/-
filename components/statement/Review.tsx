@@ -6,7 +6,9 @@ import { categoryShort } from "@/lib/categoryStyle";
 import { formatDateShort, formatMoney, plural } from "@/lib/format";
 import { currentBalance } from "@/lib/calc";
 import { BANK_NAME } from "@/lib/statement/core";
+import { answeredAsks } from "@/lib/statement/answers";
 import { applyBatch } from "@/lib/statement/apply";
+import { dayDiff } from "@/lib/statement/match";
 import {
   AskGroup,
   Batch,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/statement/plan";
 import { Card } from "../ui";
 import { FileErrors } from "./Pick";
-import { accountName, cap, creditName, DEBT_TEXT, Figure, ops, periodText, rub, targetLook, TargetTag } from "./parts";
+import { accountName, cap, creditName, DEBT_TEXT, Figure, ops, periodText, rub, sameTarget, targetLook, TargetTag } from "./parts";
 import { Ask, TargetPicker } from "./TargetPicker";
 
 export interface ReviewProps {
@@ -119,12 +121,32 @@ function commonPeriod(batch: Batch): string | null {
   return first && rest.every((x) => x === first) ? first : null;
 }
 
+// Чего в выписке не хватает. Молчать об этом нельзя: остаток сойдётся, а операций
+// не будет
+function warnings(x: Plan, last: string): string[] {
+  const { held, gaps, to } = x.statement;
+  const out = (gaps ?? []).map(
+    (g) => `Нет выписки ${periodText(g.from, g.to)}, а остаток за эти дни изменился на ${rub(g.kop)}. Догрузите её`
+  );
+  if (dayDiff(last, to) > LATE_DAYS) {
+    out.push(`Выписка кончается ${formatDateShort(to)}, у других счетов ${formatDateShort(last)}. Догрузите свежую`);
+  }
+  if (held) {
+    out.push(
+      `Банк ещё не провёл ${ops(held.count)} на ${rub(held.kop)}. Из остатка они уже вычтены, а в список придут со следующей выпиской`
+    );
+  }
+  return out;
+}
+const LATE_DAYS = 2;
+
 // ----- Счета и файлы -----
 
 function Accounts({ state, batch, choices, after, onAccount, onBalance }: ReviewProps & { after: Map<string, number> }) {
   const [open, setOpen] = useState<string | null>(null);
   const busy = new Set(batch.plans.map((x) => x.accountId));
   const period = commonPeriod(batch);
+  const last = batch.plans.map((x) => x.statement.to).sort().slice(-1)[0];
   return (
     <Card className="!px-0 !pb-2 !pt-4">
       <div className="flex items-baseline justify-between px-5 pb-1">
@@ -138,6 +160,7 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
           (a) => (a.kind === "credit_card") === (st.kind === "credit_card") && (a.id === x.accountId || !busy.has(a.id))
         );
         const adding = x.rows.filter((r) => isAdding(r, choices)).length;
+        const late = dayDiff(last, st.to) > LATE_DAYS;
         const note = [
           period ? "" : cap(periodText(st.from, st.to)),
           adding ? `новых ${adding}` : "нового нет",
@@ -162,11 +185,22 @@ function Accounts({ state, batch, choices, after, onAccount, onBalance }: Review
               </span>
               <span className="shrink-0 text-right">
                 <span className="block text-[16px] font-bold">{formatMoney(after.get(x.accountId) ?? 0)}</span>
-                <span className={`block text-[12px] ${st.closingKop === null ? "text-dim" : "text-pos"}`}>
-                  {st.closingKop !== null ? "как в банке" : choices.balances?.[x.accountId] ? "с ваших слов" : "по операциям"}
+                <span className={`block text-[12px] ${st.closingKop === null || late ? "text-dim" : "text-pos"}`}>
+                  {st.closingKop !== null
+                    ? late
+                      ? `сошлось на ${formatDateShort(st.to)}`
+                      : "как в банке"
+                    : choices.balances?.[x.accountId]
+                      ? "с ваших слов"
+                      : "по операциям"}
                 </span>
               </span>
             </button>
+            {warnings(x, last).map((text) => (
+              <p key={text} className="uved mb-2.5 px-3.5 py-2.5 text-[13px] leading-snug text-ink-2">
+                {text}
+              </p>
+            ))}
             {st.closingKop === null && !isOpen && (
               <Balance
                 value={choices.balances?.[x.accountId]?.value ?? after.get(x.accountId) ?? 0}
@@ -277,18 +311,36 @@ function newDebtors(choices: Choices): { lend: string[]; borrow: string[] } {
 }
 
 function Asks({ state, batch, choices, onGroup, onCredit }: ReviewProps) {
-  const [open, setOpen] = useState<string | null>(batch.asks[0]?.key ?? null);
+  // Ответы из файла стояли ещё до первого нажатия. Такие вопросы внизу, порядок
+  // дальше не меняем, чтобы список не прыгал под рукой
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const given = useMemo(() => answeredAsks(batch, choices), [batch]);
+  const fresh = batch.asks.filter((a) => !given.has(a.key));
+  const ready = batch.asks.filter((a) => given.has(a.key));
+  const [open, setOpen] = useState<string | null>(fresh[0]?.key ?? null);
   const [all, setAll] = useState(false);
-  const shown = all ? batch.asks : batch.asks.slice(0, ASKS_SHOWN);
-  const answered = batch.asks.filter((a) => choices.groups[a.key]).length;
+  const [showReady, setShowReady] = useState(false);
+  const shown = [...(all ? fresh : fresh.slice(0, ASKS_SHOWN)), ...(showReady ? ready : [])];
+  const answered = useMemo(() => answeredAsks(batch, choices), [batch, choices]);
   const lent = useMemo(() => newDebtors(choices), [choices]);
   const many = batch.plans.length > 1;
+
+  // у строк одного человека ответы бывают разные: аванс, долг, билеты
+  function targetsOf(key: string): Target[] {
+    const rows = batch.plans.flatMap((p) => p.rows).filter((r) => r.group === key && r.status === "new" && !r.sure);
+    const out: Target[] = [];
+    for (const r of rows) {
+      const t = targetOf(r, choices);
+      if (!out.some((x) => sameTarget(x, t))) out.push(t);
+    }
+    return out;
+  }
 
   function answer(g: AskGroup, t: Target) {
     onGroup(g.key, t);
     // сразу к следующему без ответа
-    const next = batch.asks.find((a) => a.key !== g.key && !choices.groups[a.key]);
-    if (next && batch.asks.indexOf(next) >= ASKS_SHOWN) setAll(true);
+    const next = fresh.find((a) => a.key !== g.key && !answered.has(a.key));
+    if (next && fresh.indexOf(next) >= ASKS_SHOWN) setAll(true);
     setOpen(next?.key ?? null);
   }
 
@@ -297,15 +349,18 @@ function Asks({ state, batch, choices, onGroup, onCredit }: ReviewProps) {
       <div className="flex items-baseline justify-between px-5 pb-1">
         <span className="text-[15px] font-semibold">Подскажите один раз</span>
         <span className="tnum text-[13px] text-dim">
-          {answered} из {batch.asks.length}
+          {answered.size} из {batch.asks.length}
         </span>
       </div>
       <p className="px-5 pb-2 text-[13px] leading-snug text-dim">
-        Дальше эти места и люди разложатся сами. Без ответа попадут туда, что справа
+        {fresh.length
+          ? "Дальше эти места и люди разложатся сами. Без ответа попадут туда, что справа"
+          : "Ответы уже стоят, их можно проверить и поправить"}
       </p>
       {shown.map((g) => {
-        const t = choices.groups[g.key] ?? g.target;
-        const done = Boolean(choices.groups[g.key]);
+        const own = targetsOf(g.key);
+        const t = own[0] ?? choices.groups[g.key] ?? g.target;
+        const done = answered.has(g.key);
         const isOpen = open === g.key;
         const ask: Ask = {
           label: g.label,
@@ -337,14 +392,14 @@ function Asks({ state, batch, choices, onGroup, onCredit }: ReviewProps) {
                   {many && `, ${g.accountIds.map((id) => accountName(state.accounts, id)).join(", ")}`}
                 </span>
               </span>
-              <TargetTag look={targetLook(t, state, choices.credits)} muted={!done} />
+              <TargetTag look={own.length > 1 ? { text: "По-разному" } : targetLook(t, state, choices.credits)} muted={!done} />
             </button>
             {isOpen && (
               <div className="px-5 pb-3 pt-1">
                 <TargetPicker
                   state={state}
                   ask={ask}
-                  value={done ? t : null}
+                  value={done && own.length < 2 ? t : null}
                   credits={choices.credits ?? []}
                   lent={lent}
                   onPick={(x) => answer(g, x)}
@@ -358,9 +413,14 @@ function Asks({ state, batch, choices, onGroup, onCredit }: ReviewProps) {
           </div>
         );
       })}
-      {!all && batch.asks.length > ASKS_SHOWN && (
+      {!all && fresh.length > ASKS_SHOWN && (
         <button type="button" onClick={() => setAll(true)} className="btn-ghost w-full text-[15px]">
-          Ещё {batch.asks.length - ASKS_SHOWN}
+          Ещё {fresh.length - ASKS_SHOWN}
+        </button>
+      )}
+      {ready.length > 0 && !showReady && (
+        <button type="button" onClick={() => setShowReady(true)} className="btn-ghost w-full text-[15px]">
+          Уже отвечено, {ready.length}
         </button>
       )}
     </Card>
@@ -648,7 +708,7 @@ export function AcceptBar({
 }) {
   const rows = batch.plans.flatMap((x) => x.rows);
   const n = rows.filter((r) => isAdding(r, choices)).length;
-  const left = batch.asks.filter((a) => !choices.groups[a.key]).length;
+  const left = batch.asks.length - answeredAsks(batch, choices).size;
   const links = rows.some((r) => r.status === "matched") || Object.keys(choices.balances ?? {}).length > 0;
   if (!n && !links) {
     return (

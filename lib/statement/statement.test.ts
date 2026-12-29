@@ -362,7 +362,7 @@ function story(): { state: AppState; st: Statement } {
   eq(by("T2").target, { kind: "sub", ruleId: "sim", month: "2026-10" }, "подписка узнана, хотя сумма выросла");
   eq(by("Иван Петрович").target, { kind: "transfer", otherId: "sber", note: "" }, "перевод себе в другой банк");
   eq(by("Погашение кредита").target, { kind: "credit", creditId: "loan" }, "платёж по кредиту");
-  eq(plan.asks.map((a) => [a.label, a.income]), [["Пётр К.", true], ["Анна Т.", false], ["Nevedomo chto", false]], "спрашиваем только неизвестных, пришедшие деньги первыми");
+  eq(plan.asks.map((a) => [a.label, a.income]), [["Пётр К.", true], ["Анна Т.", false]], "спрашиваем только неизвестных, пришедшие деньги первыми, а мелочь не спрашиваем");
 
   eq(plan.asks[0].target, { kind: "op", type: "income", category: "Прочий доход", note: "Пётр" }, "приход подписан одним именем, по нему пульт узнаёт заказчика");
 

@@ -2,22 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { uid, useStore } from "@/lib/store";
-import { Account, AppState } from "@/lib/types";
+import { AppState } from "@/lib/types";
 import { monthKeyFromISO, todayISO } from "@/lib/format";
-import { parseStatement, Statement, StatementError } from "@/lib/statement/parse";
-import { decodeOneC, parseOneC } from "@/lib/statement/banks/onec";
-import { kindOfFile } from "@/lib/statement/file";
-import { loadPdfJs, readPdfLines } from "@/lib/statement/pdf";
+import { Statement, StatementError } from "@/lib/statement/core";
+import { Answers, mergeAnswers, usableAnswers } from "@/lib/statement/answers";
+import { assignAccounts, freshAccount } from "@/lib/statement/assign";
+import { loadPdfJs } from "@/lib/statement/pdf";
+import { readFile } from "@/lib/statement/read";
 import { mergeStatements } from "@/lib/statement/merge";
-import { accountFor, newAccountName } from "@/lib/statement/owner";
 import { buildBatch, Choices, NewCredit, NO_CHOICES, Part, Target } from "@/lib/statement/plan";
 import { Done, LoadResult } from "./statement/Done";
 import { Pick, Progress, Reading } from "./statement/Pick";
 import { AcceptBar, Review } from "./statement/Review";
 
 // Загрузка выписок банков. Шаги: выбрать файлы, проверить, принять. Файлов может
-// быть сразу несколько, по одному на счёт. PDF карт и файл 1С расчётного счёта
-// читаются на устройстве, в данные попадают только операции (lib/statement).
+// быть сразу несколько, по одному на счёт, или один архив со всеми. Читаются они на
+// устройстве, в данные попадают только операции (lib/statement).
 type Step = "pick" | "reading" | "review" | "done";
 type FileError = { name: string; message: string };
 const START: Progress = { file: 0, files: 0, name: "", page: 0, total: 0 };
@@ -46,6 +46,8 @@ export function StatementSheet({
   // синхронизация не должна менять список под рукой. Запись всё равно идёт по
   // свежим данным (applyBatch).
   const base = useRef<AppState>(state);
+  // ответы, которые лежали файлом рядом с выписками
+  const given = useRef<Pick<Choices, "groups" | "rows">>({ groups: {}, rows: {} });
   const batch = useMemo(() => (parts.length ? buildBatch(base.current, parts, apart) : null), [parts, apart]);
   // проверке нужны и счета, которых ещё нет
   const seen = useMemo((): AppState => {
@@ -62,42 +64,43 @@ export function StatementSheet({
     setProgress({ ...START, files: files.length, file: 1, name: files[0]?.name ?? "" });
     setStep("reading");
     const read: Statement[] = [];
+    const answers: Answers[] = [];
     const failed: FileError[] = [];
     const fail = (name: string, e: unknown) => failed.push({ name: files.length > 1 ? name : "", message: readableError(e) });
-    try {
-      for (const [i, file] of files.entries()) {
-        const at = { file: i + 1, files: files.length, name: file.name };
-        setProgress({ ...at, page: 0, total: 0 });
-        let data: Uint8Array;
-        try {
-          data = new Uint8Array(await file.arrayBuffer());
-          if (kindOfFile(data) === "1c") {
-            read.push(...parseOneC(decodeOneC(data)));
-            continue;
-          }
-        } catch (e) {
-          fail(file.name, e);
-          continue;
-        }
-        // нет сети, значит, не прочитать ни один PDF: ошибка одна на всех, ниже
-        const lib = await loadPdfJs();
-        try {
-          read.push(parseStatement(await readPdfLines(lib, data, (page, total) => setProgress({ ...at, page, total }))));
-        } catch (e) {
-          fail(file.name, e);
-        }
+    let offline: unknown = null;
+    for (const [i, file] of files.entries()) {
+      const at = { file: i + 1, files: files.length, name: file.name };
+      setProgress({ ...at, page: 0, total: 0 });
+      try {
+        const got = await readFile(new Uint8Array(await file.arrayBuffer()), {
+          pdf: () =>
+            loadPdfJs().catch((e) => {
+              offline = e;
+              throw e;
+            }),
+          onPage: (page, total) => setProgress({ ...at, page, total }),
+          onFail: (name, e) => {
+            if (!offline) failed.push({ name, message: readableError(e) });
+          },
+        });
+        read.push(...got.statements);
+        answers.push(...got.answers);
+      } catch (e) {
+        // нет сети, значит, не прочитать ни один PDF: ошибка одна на всех
+        if (offline) break;
+        fail(file.name, e);
       }
-    } catch (e) {
-      failed.push({ name: "", message: readableError(e) });
     }
+    if (offline) failed.push({ name: "", message: readableError(offline) });
     setErrors(failed);
     if (!read.length) {
       setStep("pick");
       return;
     }
     base.current = state;
-    setParts(assignAccounts(state, mergeStatements(read)));
-    setChoices(NO_CHOICES);
+    given.current = usableAnswers(mergeAnswers(answers), state);
+    setParts(assignAccounts(state, mergeStatements(read), uid));
+    setChoices({ ...NO_CHOICES, ...given.current });
     setApart(new Set());
     setStep("review");
   }
@@ -106,12 +109,12 @@ export function StatementSheet({
     setParts((list) =>
       list.map((p) => {
         if (p.account.id !== from) return p;
-        const account = to === "new" ? freshAccount(base.current, p.statement) : base.current.accounts.find((a) => a.id === to);
+        const account = to === "new" ? freshAccount(base.current, p.statement, uid()) : base.current.accounts.find((a) => a.id === to);
         return account ? { ...p, account } : p;
       })
     );
     // ответы про места и людей остаются, ответы по строкам зависели от счёта
-    setChoices((c) => ({ ...c, rows: {}, balances: {} }));
+    setChoices((c) => ({ ...c, rows: given.current.rows, balances: {} }));
   }
 
   function accept() {
@@ -187,35 +190,6 @@ export function StatementSheet({
       </div>
     </div>
   );
-}
-
-function freshAccount(state: AppState, st: Statement): Account {
-  return {
-    id: uid(),
-    name: newAccountName(state, st),
-    baseBalance: (st.openingKop ?? 0) / 100,
-    ...(st.kind === "credit_card" ? { kind: "credit_card" as const, creditLimit: (st.limitKop ?? 0) / 100 } : {}),
-  };
-}
-
-// Какой файл к какому счёту. Счёта этого банка ещё нет, заведём новый
-function assignAccounts(state: AppState, list: Statement[]): Part[] {
-  const busy = new Set<string>();
-  let known = state;
-  const parts = list.map((statement): Part => {
-    const id = accountFor(state, statement, busy);
-    let account = id ? state.accounts.find((a) => a.id === id) : undefined;
-    if (!account) {
-      account = freshAccount(known, statement);
-      known = { ...known, accounts: [...known.accounts, account] }; // чтобы имена не совпали
-    }
-    busy.add(account.id);
-    return { statement, account };
-  });
-  // в том же порядке, что счета в приложении, новые в конце
-  const order = new Map(state.accounts.map((a, i) => [a.id, i]));
-  const place = (p: Part) => order.get(p.account.id) ?? state.accounts.length;
-  return parts.sort((a, b) => place(a) - place(b));
 }
 
 function readableError(e: unknown): string {

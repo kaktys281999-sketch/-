@@ -4,11 +4,13 @@ import { accountNumber, lineText, normalizeSpaces, PdfLine, Statement, Statement
 import { isAlfa, parseAlfa } from "./banks/alfa";
 import { isSber, parseSber } from "./banks/sber";
 import { isTbank, parseTbank } from "./banks/tbank";
-import { isYandex, parseYandex } from "./banks/yandex";
+import { isTbankContract, parseTbankContract } from "./banks/tbankContract";
+import { isYandex, parseYandexFile } from "./banks/yandex";
 
 export * from "./core";
 
-export function parseStatement(lines: PdfLine[]): Statement {
+// В одном файле бывает и две выписки подряд
+export function parseStatements(lines: PdfLine[]): Statement[] {
   const texts = lines.map(lineText);
   if (texts.join("").replace(/\s/g, "").length < 40) {
     throw new StatementError(
@@ -20,11 +22,17 @@ export function parseStatement(lines: PdfLine[]): Statement {
   // счета ИП и компаний. В PDF у каждого банка они свои, а формат 1С один на всех
   const own = accountNumber(normalizeSpaces(texts.slice(0, 30).join(" ")));
   if (own && /^40[78]0[23]/.test(own)) throw new StatementError("not-statement", BUSINESS_PDF);
-  if (isYandex(flat)) return parseYandex(lines);
-  if (isSber(flat)) return parseSber(lines);
-  if (isTbank(flat)) return parseTbank(lines);
-  if (isAlfa(flat)) return parseAlfa(lines);
+  // у Т-Банка тоже «Выписка по договору», поэтому он раньше Яндекса
+  if (isTbankContract(flat)) return [parseTbankContract(lines)];
+  if (isYandex(flat)) return parseYandexFile(lines);
+  if (isSber(flat)) return [parseSber(lines)];
+  if (isTbank(flat)) return [parseTbank(lines)];
+  if (isAlfa(flat)) return [parseAlfa(lines)];
   throw new StatementError("not-statement", otherDocument(flat));
+}
+
+export function parseStatement(lines: PdfLine[]): Statement {
+  return parseStatements(lines)[0];
 }
 
 const BUSINESS_PDF =

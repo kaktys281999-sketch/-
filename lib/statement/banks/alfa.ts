@@ -112,18 +112,21 @@ export function parseAlfa(lines: PdfLine[]): Statement {
   };
 }
 
+export function mccOf(text: string): Pick<Row, "mcc"> {
+  const mcc = /MCC ?:? ?(\d{4})/i.exec(text)?.[1];
+  return mcc ? { mcc } : {};
+}
+// номер карты банк закрывает плюсами в PDF и звёздочками в таблице
+export function cardOf(text: string): Pick<Row, "card"> {
+  const card = /\d{4,6}[+*]{4,}(\d{4})/.exec(text)?.[1];
+  return card ? { card: `*${card}` } : {};
+}
+
 function finish(o: Open): Row {
   const text = joinHyphens(o.row.text);
-  const mcc = /MCC ?:? ?(\d{4})/i.exec(text);
-  const card = /\d{4,6}\+{4,}(\d{4})/.exec(text);
-  const bought = card ? boughtOn(text, o.row.date) : null;
-  return {
-    ...o.row,
-    text,
-    ...(bought ? { date: bought } : {}),
-    ...(mcc ? { mcc: mcc[1] } : {}),
-    ...(card ? { card: `*${card[1]}` } : {}),
-  };
+  const card = cardOf(text);
+  const bought = card.card ? boughtOn(text, o.row.date) : null;
+  return { ...o.row, text, ...(bought ? { date: bought } : {}), ...mccOf(text), ...card };
 }
 
 // День покупки из описания: самый ранний, если он не дальше десяти дней до

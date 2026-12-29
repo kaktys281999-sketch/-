@@ -42,6 +42,13 @@ export function accountByBank(accounts: Account[], bankText: string, exceptId: s
   return accountsOfBank(accounts, id).find((a) => a.id !== exceptId && a.kind !== "credit_card")?.id ?? null;
 }
 
+// Второй счёт в том же банке: «перевод между счетами одного клиента». Чаще всего
+// это накопления, у них в приложении своё имя
+export function insideAccount(accounts: Account[], bank: string, except: ReadonlySet<string>): string | null {
+  const list = accountsOfBank(accounts, bank).filter((a) => !except.has(a.id) && a.kind !== "credit_card" && !isBusiness(a));
+  return (list.find((a) => SAVINGS.test(a.name)) ?? list[0])?.id ?? null;
+}
+
 // Свой расчётный счёт. Банк назван, значит, в этом банке
 export function businessAccount(accounts: Account[], bankText: string | undefined, exceptId: string): string | null {
   const id = bankIdOf(bankText);
@@ -87,13 +94,19 @@ export function newAccountName(state: AppState, st: Statement): string {
 
 // «Иван Петрович И.» в переводе и «Иванов Иван Петрович» в шапке выписки
 export function isOwner(personPlace: string, owner: string): boolean {
-  const o = lower(owner).split(/\s+/).filter(Boolean);
-  const p = lower(personPlace).split(/\s+/).filter(Boolean);
+  const words = (x: string) => lower(x).split(/\s+/).map((w) => w.replace(/\.$/, "")).filter(Boolean);
+  const o = words(owner);
+  const p = words(personPlace);
   if (o.length < 2 || p.length < 2) return false;
+  // таблица Альфы печатает владельца как «Иванов И. П.». Тогда важен порядок:
+  // имя к имени, фамилия к фамилии
+  if (o.slice(1).every((w) => w.length === 1)) {
+    const same = (a: string | undefined, b: string | undefined) => !a || !b || a[0] === b[0];
+    return p[0].length > 1 && same(p[0], o[1]) && same(p[p.length - 1], o[0]) && (p.length < 3 || same(p[1], o[2]));
+  }
   const left = [...o];
   for (const w of p) {
-    const bare = w.replace(/\.$/, "");
-    const i = left.findIndex((x) => (bare.length > 1 ? x === bare : x.startsWith(bare)));
+    const i = left.findIndex((x) => (w.length > 1 ? x === w : x.startsWith(w)));
     if (i < 0) return false;
     left.splice(i, 1);
   }
@@ -108,7 +121,9 @@ export interface Owner {
 }
 
 export function ownerOf(list: { statement: Statement; about: Described[] }[]): Owner {
-  const name = list.map((x) => x.statement.owner).find(Boolean) ?? "";
+  // полное имя лучше, чем «Иванов И. П.»
+  const long = (x: string) => x.split(/\s+/).filter((w) => w.replace(/\.$/, "").length > 1).length;
+  const name = list.map((x) => x.statement.owner).sort((a, b) => long(b) - long(a))[0] ?? "";
   const phones = new Set<string>();
   for (const { about } of list) {
     for (const d of about) if (d.kind === "person" && d.phone && isOwner(d.place, name)) phones.add(d.phone);
@@ -120,8 +135,40 @@ export function ownerOf(list: { statement: Statement; about: Described[] }[]): O
 export function selfTransfer(d: Described, who: Owner): boolean | null {
   if (d.mine !== undefined) return d.mine;
   if (d.kind === "own") return true;
+  if (d.toSelf) return true;
   if (d.kind === "person") return who.name ? isOwner(d.place, who.name) : null;
-  return d.phone && who.phones.has(d.phone) ? true : null;
+  if (!d.phone) return null;
+  // свой телефон известен из другой выписки, значит, чужой это точно не я
+  return who.phones.has(d.phone) ? true : who.phones.size ? false : null;
+}
+
+// Люди по телефону. Яндекс печатает и имя, и номер, Т-Банк и Альфа только номер.
+// Когда файлы выбраны вместе, имя находится и для них. Дальше разбора номера не идут
+export function nameByPhone(list: Described[][]): Described[][] {
+  const names = new Map<string, Pick<Described, "place" | "label">>();
+  for (const d of list.flat()) {
+    if (d.kind === "person" && d.phone && !names.has(d.phone)) names.set(d.phone, { place: d.place, label: d.label });
+  }
+  if (!names.size) return list;
+  return list.map((about) =>
+    about.map((d) => {
+      const known = d.kind === "other" && d.phone ? names.get(d.phone) : undefined;
+      return known ? { ...d, kind: "person" as const, ...known } : d;
+    })
+  );
+}
+
+// Перевод себе в другой банк это своё «место» на каждый банк: в Озон деньги уходят
+// на покупки, а в Т-Банк просто лежат на другой карте
+export function toSelfPlace(d: Described, who: Owner): Described {
+  if (d.kind === "own" || d.business || selfTransfer(d, who) !== true) return d;
+  const bank = (d.bank ?? "").replace(/\s*\([^)]*\)?\s*$/, "").trim();
+  return {
+    ...d,
+    toSelf: true,
+    place: bank ? `себе, ${bankIdOf(d.bank) ?? lower(bank)}` : "себе",
+    label: bank ? `Себе, ${bank}` : "Себе по номеру телефона",
+  };
 }
 
 export type { BankId, StatementRow };

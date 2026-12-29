@@ -29,6 +29,7 @@ export interface StatementRow {
   group?: string; // категория, которую напечатал сам банк (Сбер)
   mcc?: string; // код вида магазина (Альфа)
   side?: Side; // вторая сторона, если банк её назвал (расчётный счёт)
+  loan?: { interestKop: number }; // платёж по кредиту: сколько из него проценты
 }
 
 // Вторая сторона платёжного документа. На карте её приходится угадывать по
@@ -56,6 +57,11 @@ export interface Statement {
   owner: string;
   tail?: string; // последние цифры номера счёта, чтобы не путать два счёта банка
   limitKop?: number; // лимит кредитной карты
+  // покупки, которые банк ещё не провёл. Из остатка он их уже вычел, а строками
+  // они придут со следующей выпиской
+  held?: { count: number; kop: number };
+  // дни между склеенными файлами, за которые выписки нет, а остаток изменился
+  gaps?: { from: string; to: string; kop: number }[];
   rows: StatementRow[];
 }
 
@@ -143,8 +149,9 @@ export function assignKeys(rows: Row[], letter: string, nameOf = (r: Row) => r.t
   return rows.map((r) => {
     const squeezed = nameOf(r).toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]/gu, "");
     const day = r.date.slice(2).replace(/-/g, "");
-    const time = (r.time ?? "").replace(":", "");
-    const base = `${letter}${day}${time ? `-${time}` : ""}-${fingerprint(`${r.kop}|${squeezed}`)}`;
+    // платёж по кредиту за день один, даже если его внесли частями
+    const time = r.loan ? "" : (r.time ?? "").replace(":", "");
+    const base = `${letter}${day}${time ? `-${time}` : ""}-${fingerprint(`${r.loan ? "" : r.kop}|${squeezed}`)}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
     return { ...r, key: n ? `${base}-${n + 1}` : base };
@@ -161,6 +168,7 @@ export interface TableRules<R> {
   head: RegExp; // верхняя строка шапки таблицы, повторяется на каждой странице
   furniture: RegExp[]; // шапки, подвалы и номера страниц
   stop?: RegExp; // после этой строки операций нет
+  once?: boolean; // шапка только в начале таблицы, на новой странице сразу строки
 }
 
 // Продолжением считаем только строку вплотную под предыдущей. После разрыва
@@ -190,7 +198,7 @@ export function readTable<R>(lines: PdfLine[], rules: TableRules<R>): R[] {
     const current = rows[rows.length - 1];
     if (!current || !last) continue;
     // верх новой страницы до шапки пропускаем, операция может продолжиться ниже
-    if (line.page !== last.page && headPage !== line.page) continue;
+    if (line.page !== last.page && headPage !== line.page && !rules.once) continue;
     const far =
       line.page === last.page && last.y - line.y > Math.max(last.size, line.size, 1) * 2.4;
     if (far || !rules.more(current, text, line, nth + 1)) {

@@ -8,6 +8,8 @@ import { similarity } from "./places";
 import type { Plan, PlanRow } from "./plan";
 
 const DAY_MIN = 24 * 60;
+// Перевод себе видно с одной стороны из двух: другой банк напечатал только сумму
+const HINT_MIN = 3 * 60;
 // Без единой подсказки, что перевод себе, верим только почти одновременным
 const BLIND_MIN = 15;
 
@@ -15,8 +17,10 @@ const MOVABLE = new Set(["person", "own", "other"]);
 const waiting = (r: PlanRow) => r.status === "new" || r.status === "old";
 
 // Насколько строка похожа на перевод себе в банк второй стороны. null это «нет»
-function evidence(r: PlanRow, otherBank: string, who: Owner): number | null {
+function evidence(r: PlanRow, bank0: string, otherBank: string, who: Owner): number | null {
   if (!MOVABLE.has(r.about.kind)) return null;
+  // между счетами одного банка другой банк ни при чём
+  if (r.about.inside && bank0 !== otherBank) return null;
   const self = selfTransfer(r.about, who);
   if (self === false) return null;
   const bank = bankIdOf(r.about.bank);
@@ -24,15 +28,25 @@ function evidence(r: PlanRow, otherBank: string, who: Owner): number | null {
   return (self ? 1 : 0) + (bank ? 1 : 0);
 }
 
+// Номер операции или реестра, одинаковый в двух выписках, это точно одни деньги
+const CODE = /(?=[A-Z0-9]*\d{8})[A-Z0-9]{16,}/g;
+function sameCode(a: PlanRow, b: PlanRow): boolean {
+  const codes = new Set(a.row.text.match(CODE) ?? []);
+  return codes.size > 0 && (b.row.text.match(CODE) ?? []).some((c) => codes.has(c));
+}
+
 function pairWeight(out: PlanRow, inn: PlanRow, outBank: string, inBank: string, who: Owner): number | null {
-  const a = evidence(out, inBank, who);
-  const b = evidence(inn, outBank, who);
+  if (sameCode(out, inn) && Math.abs(dayDiff(out.row.date, inn.row.date)) <= 5) return 9000;
+  const a = evidence(out, outBank, inBank, who);
+  const b = evidence(inn, inBank, outBank, who);
   if (a === null || b === null) return null;
   const known = a + b;
   const apart = minutesApart(out.row, inn.row);
-  if (apart !== null) return apart <= (known ? DAY_MIN : BLIND_MIN) ? 5000 - apart + known : null;
+  if (apart !== null) return apart <= (known > 1 ? DAY_MIN : known ? HINT_MIN : BLIND_MIN) ? 5000 - apart + known : null;
   const days = Math.abs(dayDiff(out.row.date, inn.row.date));
-  return days <= (known ? 3 : 1) ? 3000 - days * 500 + known : null;
+  // платёжка с расчётного счёта идёт до трёх дней, перевод с карты приходит сразу
+  const slow = Boolean(out.row.side || inn.row.side);
+  return days <= (known && slow ? 3 : 1) ? 3000 - days * 500 + known * 10 : null;
 }
 
 // Пары «ушло там, пришло здесь» среди ещё не узнанных строк. Запись заводит
@@ -71,6 +85,30 @@ export function pairTransfers(plans: Plan[], who: Owner, apart: ReadonlySet<stri
       back.r.status = "pair";
       back.r.pair = { accountId: lead.plan.accountId, key: lead.r.row.key, lead: false };
     });
+  }
+}
+
+// Перевод внесён руками и узнан в одной выписке, а в другой его строка осталась
+// без записи: владелец ошибся днём или внёс один раз за два. Второй записи не надо
+export function matchOtherSide(plans: Plan[], who: Owner, isTransfer: (ref: string) => boolean): void {
+  for (const plan of plans) {
+    for (const r of plan.rows) {
+      if (!waiting(r) || r.pair || !MOVABLE.has(r.about.kind)) continue;
+      for (const other of plans) {
+        if (other === plan) continue;
+        const found = other.rows.find((q) => {
+          if (q.status !== "matched" || q.row.kop !== -r.row.kop || !q.refs.some(isTransfer)) return false;
+          const [out, inn] = r.row.kop < 0 ? [r, q] : [q, r];
+          const [a, b] = r.row.kop < 0 ? [plan, other] : [other, plan];
+          const min = minutesApart(out.row, inn.row);
+          return (min === null ? out.row.date === inn.row.date : min <= BLIND_MIN) && pairWeight(out, inn, a.statement.bank, b.statement.bank, who) !== null;
+        });
+        if (!found) continue;
+        r.status = "matched";
+        r.refs = found.refs;
+        break;
+      }
+    }
   }
 }
 

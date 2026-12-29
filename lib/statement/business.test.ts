@@ -137,7 +137,7 @@ const one = (text: string): Statement => parseOneC(text)[0];
   const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(file())]);
   const all = [encode(file(), "windows-1251"), encode(file(), "ibm866"), new TextEncoder().encode(file()), bom];
   eq(all.map((d) => isOneC(d) && JSON.stringify(one(decodeOneC(d))) === JSON.stringify(st)), [true, true, true, true], "Windows, DOS и UTF-8 читаются одинаково");
-  eq([kindOfFile(all[0]), kindOfFile(new TextEncoder().encode("%PDF-1.7 ...")), code(() => kindOfFile(new TextEncoder().encode("PK\u0003\u0004"))), code(() => kindOfFile(new TextEncoder().encode("просто текст")))], ["1c", "pdf", "not-statement", "not-statement"], "файл узнаётся по содержимому");
+  eq([kindOfFile(all[0]), kindOfFile(new TextEncoder().encode("%PDF-1.7 ...")), kindOfFile(new TextEncoder().encode("PK\u0003\u0004")), code(() => kindOfFile(new TextEncoder().encode("просто текст")))], ["1c", "pdf", "zip", "not-statement"], "файл узнаётся по содержимому");
 }
 
 // Доверяем, только когда сошлось

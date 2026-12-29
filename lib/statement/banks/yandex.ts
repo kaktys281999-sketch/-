@@ -60,6 +60,45 @@ export function isYandex(flat: string): boolean {
   return /Выписка по договору/i.test(flat) && /Описание операции/i.test(flat);
 }
 
+// С августа 2026 карта Пэй живёт на банковском счёте, до этого был электронный
+// кошелёк. За период через этот день банк отдаёт две выписки одним файлом, у
+// каждой свои итоги. Проверяем каждую отдельно, потом складываем в одну.
+const TITLE = new RegExp(`^Выписка по договору(?: Дата ${DATE})?$`);
+
+export function parseYandexFile(lines: PdfLine[]): Statement[] {
+  const pages = [...new Set(lines.filter((l) => TITLE.test(lineText(l))).map((l) => l.page))].sort((a, b) => a - b);
+  if (pages.length < 2) return [parseYandex(lines)];
+  const parts: Statement[] = [];
+  for (const [i, page] of pages.entries()) {
+    const own = lines.filter((l) => l.page >= page && l.page < (pages[i + 1] ?? Infinity));
+    const next = parseYandex(own);
+    const prev = parts[parts.length - 1];
+    const joined = prev ? joinMoved(prev, next) : null;
+    if (joined) parts[parts.length - 1] = joined;
+    else parts.push(next);
+  }
+  return parts;
+}
+
+// «Перенос денежных средств с ЭДС на банковский счёт» закрывает одну выписку и
+// открывает другую. Это не операция, деньги остались на той же карте
+const MOVED = /^перенос денежных средств/i;
+
+function joinMoved(a: Statement, b: Statement): Statement | null {
+  const out = a.rows.find((r) => r.kop < 0 && MOVED.test(r.text));
+  const inn = out && b.rows.find((r) => r.kop === -out.kop && r.date === out.date && MOVED.test(r.text));
+  if (!out || !inn || a.kind !== b.kind || a.closingKop !== 0 || b.openingKop !== 0) return null;
+  return {
+    ...b,
+    from: a.from,
+    openingKop: a.openingKop,
+    owner: a.owner || b.owner,
+    inKop: a.inKop + b.inKop - inn.kop,
+    outKop: a.outKop + b.outKop - inn.kop,
+    rows: [...a.rows.filter((r) => r !== out), ...b.rows.filter((r) => r !== inn)],
+  };
+}
+
 interface Open {
   row: Row;
   x: number; // колонка описания
@@ -118,14 +157,43 @@ export function parseYandex(lines: PdfLine[]): Statement {
   });
   const rows = open.map((o) => ({ ...o.row, text: joinHyphens(o.row.text) }));
   const totals = verify(rows, parseTotals(flat));
+  const list = joinLoanParts(rows);
   return {
     bank: "yandex",
     kind: card ? "card" : "deposit",
     ...totals,
     owner: findOwner(lines.slice(0, headIndex < 0 ? 20 : headIndex)),
     tail: accountTail(flat),
-    rows: assignKeys(rows, card ? "y" : "s"),
+    rows: assignKeys(list, card ? "y" : "s"),
   };
+}
+
+// Один платёж банк печатает двумя, а то и пятью строками: проценты отдельно, долг
+// отдельно, не хватило денег, ещё раз вечером. Для человека это один платёж
+const LOAN = /^Погашение (процентов|основного долга).* по договору № ?(\S+)$/i;
+
+function joinLoanParts(rows: Row[]): Row[] {
+  const out: Row[] = [];
+  const open = new Map<string, Row>();
+  for (const r of rows) {
+    const m = LOAN.exec(r.text);
+    if (!m) {
+      out.push(r);
+      continue;
+    }
+    const interest = /процент/i.test(m[1]) ? -r.kop : 0;
+    const key = `${r.date}|${m[2]}`;
+    const had = open.get(key);
+    if (had) {
+      had.kop += r.kop;
+      had.loan!.interestKop += interest;
+      continue;
+    }
+    const row: Row = { ...r, text: `Погашение кредита по договору № ${m[2]}`, loan: { interestKop: interest } };
+    open.set(key, row);
+    out.push(row);
+  }
+  return out;
 }
 
 function parseTotals(flat: string): Totals | null {

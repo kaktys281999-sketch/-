@@ -1,20 +1,32 @@
 // Что за файл выбрали. Смотрим внутрь, а не на имя: банк называет файлы по-своему,
 // а телефон расширение прячет.
 import { StatementError } from "./core";
+import { isAnswers } from "./answers";
 import { isOneC } from "./banks/onec";
+import { isZip } from "./zip";
 
-export type FileKind = "pdf" | "1c";
+export type FileKind = "pdf" | "1c" | "xlsx" | "zip" | "answers";
+
+const NEED = "Для карты нужен PDF или таблица Альфы, для расчётного счёта файл в формате 1С";
+
+const latin = (data: Uint8Array, from: number, to: number) => {
+  let s = "";
+  for (let i = Math.max(0, from); i < Math.min(to, data.length); i++) s += String.fromCharCode(data[i]);
+  return s;
+};
 
 export function kindOfFile(data: Uint8Array): FileKind {
   if (isOneC(data)) return "1c";
-  const head = String.fromCharCode(...data.subarray(0, 1024));
+  if (isAnswers(data)) return "answers";
+  const head = latin(data, 0, 1024);
   if (head.includes("%PDF")) return "pdf";
-  // таблицы и архивы начинаются одинаково, старый Excel по-своему
-  if (head.startsWith("PK") || head.startsWith("\u00d0\u00cf\u0011\u00e0")) {
-    throw new StatementError(
-      "not-statement",
-      "Это таблица или архив. Для карты нужен PDF, для расчётного счёта файл в формате 1С"
-    );
+  // таблица это тот же архив, её выдаёт оглавление в конце файла
+  if (isZip(data)) return /xl\/worksheets\//.test(latin(data, data.length - 65536, data.length)) ? "xlsx" : "zip";
+  if (head.startsWith("\u00d0\u00cf\u0011\u00e0")) {
+    throw new StatementError("not-statement", `Это таблица старого вида. ${NEED}`);
   }
-  throw new StatementError("not-statement", "Это не выписка. Для карты нужен PDF, для расчётного счёта файл в формате 1С");
+  if (/^\u0089PNG|^\u00ff\u00d8\u00ff|ftyphei/.test(head)) {
+    throw new StatementError("not-statement", `Это снимок экрана, суммы с него не прочитать. ${NEED}`);
+  }
+  throw new StatementError("not-statement", `Это не выписка. ${NEED}`);
 }

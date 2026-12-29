@@ -16,6 +16,11 @@ function join(a: Statement, b: Statement): Statement {
   const last = a.to >= b.to ? a : b;
   const keys = new Set(first.rows.map((r) => r.key));
   const rows = [...first.rows, ...second.rows.filter((r) => !keys.has(r.key))];
+  // остаток следующего файла начинается не с того, чем кончился прошлый: между
+  // ними были операции, которых никто не показал
+  const apart = second.from > first.to && first.closingKop !== null && second.openingKop !== null;
+  const lost = apart ? second.openingKop! - first.closingKop! : 0;
+  const gaps = [...(first.gaps ?? []), ...(lost ? [{ from: first.to, to: second.from, kop: lost }] : []), ...(second.gaps ?? [])];
   const sum = (sign: 1 | -1) => rows.reduce((s, r) => s + (Math.sign(r.kop) === sign ? Math.abs(r.kop) : 0), 0);
   return {
     ...last,
@@ -24,6 +29,7 @@ function join(a: Statement, b: Statement): Statement {
     owner: first.owner || second.owner,
     inKop: sum(1),
     outKop: sum(-1),
+    ...(gaps.length ? { gaps } : {}),
     rows,
   };
 }

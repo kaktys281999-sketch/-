@@ -6,6 +6,7 @@ import { formatDateShort, formatMoney, plural, shiftMonth, monthKeyFromISO } fro
 import { currentBalance, useStore } from "@/lib/store";
 import { Batch, Choices, isAdding, targetOf } from "@/lib/statement/plan";
 import { Change, findChanges } from "@/lib/statement/changes";
+import { dayDiff } from "@/lib/statement/match";
 import { Card } from "../ui";
 
 export interface LoadResult {
@@ -33,6 +34,7 @@ export function Done({
   // Счета, куда уходили переводы, а выписки по ним нет: наличные, Сплит. Их
   // траты никто не показал, остаток надо сверить руками
   const loaded = new Set(batch.plans.map((p) => p.accountId));
+  const last = batch.plans.map((p) => p.statement.to).sort().slice(-1)[0];
   const touched = new Set<string>();
   for (const r of batch.plans.flatMap((p) => p.rows)) {
     if (!isAdding(r, choices)) continue;
@@ -61,7 +63,9 @@ export function Done({
                     ? choices.balances?.[p.accountId]
                       ? "с ваших слов"
                       : `по операциям на ${formatDateShort(p.statement.to)}`
-                    : `как в банке на ${formatDateShort(p.statement.to)}`}
+                    : dayDiff(last, p.statement.to) > 2
+                      ? `сошлось на ${formatDateShort(p.statement.to)}, дальше выписки нет`
+                      : `как в банке на ${formatDateShort(p.statement.to)}`}
                 </span>
               </span>
               <span className="shrink-0 text-[17px] font-extrabold tracking-[-0.02em]">{formatMoney(currentBalance(state, p.accountId))}</span>

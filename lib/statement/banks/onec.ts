@@ -107,9 +107,13 @@ function dayOf(raw: string): string {
 
 type Who = "Плательщик" | "Получатель";
 const accountsOf = (d: Fields, who: Who) => [d.get(`${who}Счет`), d.get(`${who}РасчСчет`)];
-// «ИНН 7700000000 ООО "Ромашка"», номер лежит и в своём поле
+// «ИНН 7700000000 ООО "Ромашка" Р/С 40702… в ПАО Банк», номера лежат и в своих полях
 const nameOf = (d: Fields, who: Who) =>
-  normalizeSpaces(get(d, `${who}1`, who).replace(/^ИНН\s*\d*\s*(?:КПП\s*\d*\s*)?/i, ""));
+  normalizeSpaces(
+    get(d, `${who}1`, who)
+      .replace(/^ИНН\s*\d*\s*(?:КПП\s*\d*\s*)?/i, "")
+      .replace(/\s+р\/с\s+\d.*$/i, "")
+  );
 
 function mostUsed(list: string[]): string {
   const n = new Map<string, number>();
