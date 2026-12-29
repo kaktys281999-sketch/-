@@ -43,7 +43,7 @@ export interface Side {
 
 export interface Statement {
   bank: BankId;
-  // карта или счёт, вклад «Сейв», кредитная карта, расчётный счёт
+  // карта или счёт, накопления, кредитная карта, расчётный счёт
   kind: "card" | "deposit" | "credit_card" | "business";
   from: string;
   to: string;
@@ -60,9 +60,19 @@ export interface Statement {
   // покупки, которые банк ещё не провёл. Из остатка он их уже вычел, а строками
   // они придут со следующей выпиской
   held?: { count: number; kop: number };
-  // дни между склеенными файлами, за которые выписки нет, а остаток изменился
-  gaps?: { from: string; to: string; kop: number }[];
+  // дни между склеенными файлами, за которые выписки нет, а остаток изменился.
+  // Остатка банк не печатает, тогда и на сколько изменился, неизвестно
+  gaps?: Gap[];
+  // последний остаток, который банк напечатал внутри периода, если на его конец
+  // остатка нет
+  printed?: { date: string; kop: number };
   rows: StatementRow[];
+}
+
+export interface Gap {
+  from: string;
+  to: string;
+  kop: number | null;
 }
 
 export type Row = Omit<StatementRow, "key">;
@@ -156,6 +166,12 @@ export function assignKeys(rows: Row[], letter: string, nameOf = (r: Row) => r.t
     seen.set(base, n + 1);
     return { ...r, key: n ? `${base}-${n + 1}` : base };
   });
+}
+
+// День и время операции записаны в самом ключе
+export function momentOfKey(key: string): { date: string; time?: string } | null {
+  const m = /^[a-z]+(\d{2})(\d{2})(\d{2})-(?:(\d{2})(\d{2})-(?=[0-9a-z]{5}))?/.exec(key);
+  return m && { date: `20${m[1]}-${m[2]}-${m[3]}`, ...(m[4] ? { time: `${m[4]}:${m[5]}` } : {}) };
 }
 
 // ----- Операции, занимающие несколько строк -----

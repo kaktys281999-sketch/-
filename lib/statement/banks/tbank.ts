@@ -135,7 +135,9 @@ export function parseTbank(lines: PdfLine[]): Statement {
     kind: "card",
     ...totals,
     owner: findOwner(lines.slice(0, headIndex < 0 ? 20 : headIndex)),
-    tail: accountTail(flat),
+    // «Выписка по договору» печатает только номер договора. Берём его и здесь,
+    // иначе два документа одного счёта разойдутся по разным счетам
+    tail: /Номер договора ?:? ?\d*(\d{4})(?!\d)/i.exec(flat)?.[1] ?? accountTail(flat),
     rows: assignKeys(rows, "t"),
   };
 }

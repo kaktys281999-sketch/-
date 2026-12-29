@@ -1,4 +1,4 @@
-// «Выписка по договору» Яндекс Банка, карта Пэй или вклад «Сейв».
+// «Выписка по договору» Яндекс Банка: карта Пэй, накопления или кредитная карта.
 //
 // Таблица без линий. Операция по карте занимает несколько строк, описание
 // переносится, время стоит на второй строке под датой.
@@ -26,6 +26,8 @@ import {
   readTable,
   Row,
   Statement,
+  StatementError,
+  sums,
   Totals,
   verify,
 } from "../core";
@@ -99,6 +101,20 @@ function joinMoved(a: Statement, b: Statement): Statement | null {
   };
 }
 
+// «…заключён договор № … в рамках продукта «Банковский счёт»». По продукту видно, о
+// чём выписка, таблица у них бывает одинаковая
+const PRODUCT = /в рамках продукта[^«]{0,120}«([^»]{2,60})»/i;
+
+function kindOf(flat: string, table: "card" | "deposit"): Statement["kind"] {
+  const product = PRODUCT.exec(flat)?.[1] ?? "";
+  if (/сплит|кредитн\S* (?:карт|лимит|сч)|карт\S*.* кредитн/i.test(product)) return "credit_card";
+  if (/кредит|займ|рассрочк/i.test(product)) {
+    throw new StatementError("not-statement", "Это выписка по кредиту. Она не нужна, платежи по нему видны в выписке карты");
+  }
+  return /накоп|вклад|сейв|копилк|сберег/i.test(product) ? "deposit" : table;
+}
+const LETTER = { card: "y", deposit: "s", credit_card: "c", business: "y" };
+
 interface Open {
   row: Row;
   x: number; // колонка описания
@@ -111,6 +127,7 @@ export function parseYandex(lines: PdfLine[]): Statement {
   const headIndex = texts.findIndex((t) => TABLE_HEAD.test(t));
   const headBlock = texts.slice(headIndex, headIndex + 4).join(" ");
   const card = /обработки|Карта/i.test(headBlock);
+  const kind = kindOf(normalizeSpaces(texts.slice(0, headIndex < 0 ? 40 : headIndex).join(" ")), card ? "card" : "deposit");
 
   const open = readTable<Open>(lines, {
     head: TABLE_HEAD,
@@ -156,16 +173,38 @@ export function parseYandex(lines: PdfLine[]): Statement {
     },
   });
   const rows = open.map((o) => ({ ...o.row, text: joinHyphens(o.row.text) }));
-  const totals = verify(rows, parseTotals(flat));
+  const printed = parseTotals(flat);
+  const totals = verify(rows, kind === "credit_card" ? asDebt(rows, printed, flat) : printed);
   const list = joinLoanParts(rows);
+  const limit = kind === "credit_card" ? limitOf(flat) : 0;
   return {
     bank: "yandex",
-    kind: card ? "card" : "deposit",
+    kind,
     ...totals,
     owner: findOwner(lines.slice(0, headIndex < 0 ? 20 : headIndex)),
-    tail: accountTail(flat),
-    rows: assignKeys(list, card ? "y" : "s"),
+    tail: accountTail(flat) ?? CONTRACT.exec(flat)?.[1],
+    ...(limit ? { limitKop: limit } : {}),
+    rows: assignKeys(list, LETTER[kind]),
   };
+}
+
+const CONTRACT = /договор\S*[^№]{0,60}№ ?[A-ZА-Я]{1,3}\d{6,}(\d{4})(?!\d)/i;
+const limitOf = (flat: string) => {
+  const m = new RegExp(`кредитн\\S* лимит\\S*(?: \\S+){0,3}? ?:? (${SUM})`, "i").exec(flat);
+  return m ? Math.abs(parseKop(m[1])) : 0;
+};
+
+// Остаток кредитки в приложении это долг со знаком минус. Банк может напечатать его
+// тремя способами: так же, долгом без минуса или остатком лимита. Какой это, видно по
+// тому, сходятся ли с ним операции
+function asDebt(rows: Row[], t: Totals | null, flat: string): Totals | null {
+  if (!t || t.openingKop === null || t.closingKop === null) return t;
+  const moved = sums(rows);
+  const delta = moved.inKop - moved.outKop;
+  const limit = limitOf(flat);
+  const shift = (f: (kop: number) => number): Totals => ({ ...t, openingKop: f(t.openingKop!), closingKop: f(t.closingKop!) });
+  if (delta && t.openingKop - delta === t.closingKop) return shift((kop) => -kop);
+  return limit && t.closingKop >= 0 && t.openingKop >= 0 ? shift((kop) => kop - limit) : t;
 }
 
 // Один платёж банк печатает двумя, а то и пятью строками: проценты отдельно, долг

@@ -69,7 +69,7 @@ export function applyBatch(
   const count = new Map(plans.map((p) => [p.accountId, { added: 0, matched: 0, skipped: 0, credits: [] as string[] }]));
 
   const link = (r: PlanRow, to: string, extra: Partial<BankRow> = {}) => {
-    bankRows[r.row.key] = { to, place: r.about.place, imp: importId.get(r.accountId)!, at: now, ...extra };
+    bankRows[r.row.key] = { to, place: r.about.place, imp: importId.get(r.accountId)!, at: now, kop: r.row.kop, ...extra };
   };
 
   // По времени, а не по файлам: возврат долга ищет долг, взятый неделей раньше
@@ -265,11 +265,14 @@ export function applyBatch(
     const account = accounts.find((a) => a.id === accountId)!;
     const typed = st.closingKop === null ? choices.balances?.[accountId] : undefined;
     const closing = st.closingKop === null ? (typed?.value ?? null) : toRub(st.closingKop);
-    const date = typed?.date ?? st.to;
+    // остатка на конец нет, но внутри периода банк его печатал: считаем от него
+    const printed = closing === null ? st.printed : undefined;
+    const known = printed ? toRub(printed.kop) : closing;
+    const date = typed?.date ?? printed?.date ?? st.to;
     const current = activeReconciliation(account);
-    const reconcile = closing !== null && (!current || current.date <= date);
+    const reconcile = known !== null && (!current || current.date <= date);
     if (reconcile) {
-      const fields = reconcileAccount(next, accountId, closing, date, now);
+      const fields = reconcileAccount(next, accountId, known, date, now);
       next.accounts = next.accounts.map((a) => (a.id === accountId ? { ...a, ...fields, updatedAt: now } : a));
     }
     const n = count.get(accountId)!;

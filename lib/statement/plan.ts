@@ -13,7 +13,7 @@ import { Account, AppState, BankRow, Debt, OpType, RecurringRule } from "../type
 import { creditInstallments, debtOutstanding, noteKey, subscriptionOpId } from "../calc";
 import { getCategorySign } from "../categories";
 import { addDaysISO, monthKeyFromISO, shiftMonth } from "../format";
-import { Statement, StatementRow } from "./core";
+import { Gap, momentOfKey, Statement, StatementRow } from "./core";
 import { Described, describeRow, findKnown, lower, MoveKind, placeKey, sameName, similarity } from "./places";
 import { dayDiff, matchRows, Memory, memoryKey, Move, movesOf, PlaceMemory, remember, top } from "./match";
 import { accountByBank, bankIdOf, businessAccount, insideAccount, isBusiness, isOwner, nameByPhone, Owner, ownerOf, selfTransfer, toSelfPlace } from "./owner";
@@ -92,6 +92,7 @@ export interface Plan {
   manualUntil: string | null;
   // записи за период выписки, которых в ней нет
   onlyInApp: Move[];
+  missed: Gap | null; // дни между прошлой загрузкой и этой, их никто не показал
 }
 
 export interface Batch {
@@ -593,6 +594,42 @@ function plainTarget(r: PlanRow): Target {
   };
 }
 
+// ----- Прошлые загрузки -----
+
+// «Справка» и «Выписка по договору» печатают одну операцию по-разному, и ключи у
+// неё разные. День есть в обоих документах, значит, строка, которой раньше не было,
+// и строка, которой теперь нет, на одну сумму это одна операция. Возвращает прежний
+// ключ для нового
+function printedBefore(links: Record<string, BankRow>, mine: (l: BankRow) => boolean, st: Statement): Map<string, string> {
+  const here = new Set(st.rows.map((r) => r.key));
+  const gone = new Map<string, { key: string; time?: string }[]>();
+  for (const [key, l] of Object.entries(links)) {
+    if (l.off || l.kop === undefined || here.has(key) || !mine(l)) continue;
+    const at = momentOfKey(key);
+    if (!at || at.date < st.from || at.date > st.to) continue;
+    const id = `${at.date}|${l.kop}`;
+    gone.set(id, [...(gone.get(id) ?? []), { key, time: at.time }]);
+  }
+  const out = new Map<string, string>();
+  for (const r of gone.size ? st.rows : []) {
+    const list = gone.get(`${r.date}|${r.kop}`);
+    if (!list || (links[r.key] && !links[r.key].off)) continue;
+    const i = list.findIndex((g) => !g.time || !r.time || g.time === r.time);
+    if (i >= 0) out.set(r.key, list.splice(i, 1)[0].key);
+  }
+  return out;
+}
+
+// Прошлая выписка кончилась раньше, чем началась эта
+function missedSince(state: AppState, st: Statement, accountId: string): Gap | null {
+  const past = (state.bankImports ?? []).filter((i) => !i.undone && i.accountId === accountId);
+  const last = [...past].sort((a, b) => (a.to < b.to ? 1 : -1))[0];
+  if (!last || last.to >= st.from) return null;
+  const kop = last.closing === null || st.openingKop === null ? null : st.openingKop - Math.round(last.closing * 100);
+  if (kop === 0 || (kop === null && dayDiff(st.from, last.to) < 2)) return null;
+  return { from: last.to, to: st.from, kop };
+}
+
 // ----- План -----
 
 export function buildPlan(state: AppState, statement: Statement, accountId: string): Plan {
@@ -624,9 +661,10 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
   const described = raw.map((about) => ({ about: about.map((d) => toSelfPlace(d, who)) }));
 
   const plans = parts.map(({ statement: st, account }, p): Plan => {
+    const before = printedBefore(links, (l) => imports.get(l.imp) === account.id, st);
     const rows = st.rows.map((row, i): PlanRow => {
       const about = described[p].about[i];
-      const link = links[row.key];
+      const link = links[before.get(row.key) ?? row.key];
       const known = Boolean(link && !link.off);
       return {
         row,
@@ -673,6 +711,7 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
       asks: [],
       manualUntil: null,
       onlyInApp: moves.filter((m, j) => !usedMoves.has(j) && !m.mirror && m.date >= st.from && m.date <= st.to),
+      missed: missedSince(state, st, account.id),
     };
   });
 

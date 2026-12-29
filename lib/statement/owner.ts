@@ -10,7 +10,7 @@ const BANKS: { id: string; inText: RegExp; inName: RegExp }[] = [
   // отдельным словом: в «интернет-банк» тоже есть «т-банк»
   { id: "tbank", inText: /(?:^|[^а-яa-z])(?:т-?банк|t-?bank)|тинькофф|tinkoff/, inName: /(?:^|[^а-яa-z])т-?банк|тинькофф|tinkoff/ },
   { id: "alfa", inText: /альфа|alfa/, inName: /альфа|alfa/ },
-  { id: "yandex", inText: /яндекс|yandex/, inName: /яндекс|yandex/ },
+  { id: "yandex", inText: /яндекс|yandex/, inName: /яндекс|yandex|сплит/ },
   { id: "vtb", inText: /втб|vtb/, inName: /втб/ },
   { id: "ozon", inText: /озон|ozon/, inName: /озон|ozon/ },
   { id: "raif", inText: /райф|raif/, inName: /райф/ },
@@ -81,12 +81,15 @@ export function accountFor(state: AppState, st: Statement, busy: ReadonlySet<str
       isBusiness(a) === (st.kind === "business") &&
       (st.kind === "deposit" ? SAVINGS.test(a.name) : true)
   );
-  return found?.id ?? null;
+  if (found || !credit) return found?.id ?? null;
+  // кредитку называют и без банка. Если такая одна, выписка про неё
+  const plain = state.accounts.filter((a) => a.kind === "credit_card" && !BANKS.some((b) => b.inName.test(lower(a.name))));
+  return plain.length === 1 && !busy.has(plain[0].id) && !taken.has(plain[0].id) ? plain[0].id : null;
 }
 
 export function newAccountName(state: AppState, st: Statement): string {
   const bank = BANK_NAME[st.bank];
-  const base = { credit_card: `${bank}, кредитка`, deposit: "Сейв", business: `${bank}, расчётный`, card: bank }[st.kind];
+  const base = { credit_card: `${bank}, кредитка`, deposit: `${bank}, накопления`, business: `${bank}, расчётный`, card: bank }[st.kind];
   const names = new Set(state.accounts.map((a) => lower(a.name)));
   if (!names.has(lower(base))) return base;
   return st.tail ? `${base} ··${st.tail}` : `${base} 2`;

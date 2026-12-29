@@ -125,8 +125,10 @@ function commonPeriod(batch: Batch): string | null {
 // не будет
 function warnings(x: Plan, last: string): string[] {
   const { held, gaps, to } = x.statement;
-  const out = (gaps ?? []).map(
-    (g) => `Нет выписки ${periodText(g.from, g.to)}, а остаток за эти дни изменился на ${rub(g.kop)}. Догрузите её`
+  const out = [...(x.missed ? [x.missed] : []), ...(gaps ?? [])].map((g) =>
+    g.kop === null
+      ? `Нет выписки ${periodText(g.from, g.to)}. Догрузите её, иначе операции этих дней пропадут`
+      : `Нет выписки ${periodText(g.from, g.to)}, а остаток за эти дни изменился на ${rub(g.kop)}. Догрузите её`
   );
   if (dayDiff(last, to) > LATE_DAYS) {
     out.push(`Выписка кончается ${formatDateShort(to)}, у других счетов ${formatDateShort(last)}. Догрузите свежую`);

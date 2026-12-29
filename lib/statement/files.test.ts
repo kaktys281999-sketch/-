@@ -12,7 +12,7 @@ import { assignAccounts } from "./assign";
 import { assignKeys, linesFromText, PdfLine, Row, Statement, StatementError } from "./core";
 import { kindOfFile } from "./file";
 import { mergeStatements } from "./merge";
-import { isOwner } from "./owner";
+import { accountFor, isOwner, newAccountName } from "./owner";
 import { parseStatement, parseStatements } from "./parse";
 import { describe, describeRow, sameName } from "./places";
 import { Batch, buildBatch, NO_CHOICES, PlanRow, summarize, Target, targetOf } from "./plan";
@@ -419,6 +419,101 @@ const INSIDE = "Перевод между счетами одного клиен
   eq([after.operations.map((o) => [o.amount, o.note]), currentBalance(after, "yandex")], [[[5000, "Сайт для кафе"]], 6500], "записано по ответам, остаток как в банке");
   eq(undoImport(after, "B", NOW + 1).operations.filter((o) => !o.deleted).length, 0, "и отменяется");
   eq(JSON.stringify(fromPayload(JSON.parse(JSON.stringify(toPayload(after))) as never).bankRows) === JSON.stringify(after.bankRows), true, "синхронизация ничего не теряет");
+}
+
+// ----- Одни дни в двух документах Т-Банка -----
+{
+  const month = parseStatement(contract([
+    tb(490, 1, "10.03.26", "Пополнение. Система быстрых платежей", "+ 1 500.00"),
+    tb(470, 1, "11.03.26 10:00", "Оплата в KIOSK KAZAN RUS", "700.00"),
+    tb(450, 1, "11.03.26 10:00", "Оплата в KIOSK KAZAN RUS", "700.00"),
+    tb(430, 1, "14.03.26", "Внешний перевод по номеру телефона +79000000003", "150.00"),
+  ], { plus: "1 500.00", minus: "1 550.00", close: "50.00" }));
+  const row = (day: string, time: string, sum: string, text: string) => [`${day} ${day} ${sum} ₽ ${sum} ₽ ${text} 1111`, `${time} ${time}`];
+  const spravka = (from: string, to: string, rows: string[][], plus: string, minus: string) =>
+    parseStatement(linesFromText([[
+      "Справка о движении средств", "АО «ТБанк»", "Иванов Иван Петрович", "Дата заключения договора: 01.02.2020", "Номер договора: 5000001234", "Номер лицевого счета: 40817810000000009794",
+      `Движение средств за период с ${from} по ${to}`, "Дата и время Дата Сумма в валюте Сумма операции Описание Номер", "операции списания операции в валюте карты операции карты", ...rows.flat(), `Пополнения: ${plus} ₽`, `Расходы: ${minus} ₽`, "С уважением,",
+    ]]));
+  const same = [
+    row("14.03.2026", "12:40", "-150.00", "Внешний перевод на другую карту, +79000000003"),
+    row("11.03.2026", "10:00", "-700.00", "Оплата в KIOSK KAZAN RUS"), row("11.03.2026", "10:00", "-700.00", "Оплата в KIOSK KAZAN RUS"),
+    row("10.03.2026", "18:35", "+1 500.00", "Пополнение через СБП"),
+  ];
+  const fresh = spravka("08.03.2026", "20.04.2026", [row("10.04.2026", "09:00", "-20.50", "Оплата в KIOSK KAZAN RUS"), ...same], "1 500.00", "1 570.50");
+  eq([month.tail, fresh.tail], ["1234", "1234"], "счёт узнан по номеру договора в обоих документах");
+  const [one, ...others] = mergeStatements([fresh, month]);
+  eq([others.length, one.from, one.to, one.closingKop, one.printed, one.gaps, one.inKop, one.outKop], [0, "2026-03-05", "2026-04-20", null, { date: "2026-04-04", kop: 5000 }, undefined, 150000, 157050], "общие дни не задвоены, остаток помним с последнего раза, когда его печатали");
+  eq(one.rows.map((r) => [r.date, r.time, r.kop]).sort(), [["2026-03-10", "18:35", 150000], ["2026-03-11", "10:00", -70000], ["2026-03-11", "10:00", -70000], ["2026-03-14", "12:40", -15000], ["2026-04-10", "09:00", -2050]], "время взято из того документа, где оно есть");
+  const load = (state: AppState, st: Statement, id: string, at: number) => { const b = plan(state, [["tinkoff", st]]); return { b, after: applyBatch(state, b, NO_CHOICES, at, id) }; };
+  const both = load(app(), one, "A", NOW);
+  eq([both.after.operations.length, currentBalance(both.after, "tinkoff")], [5, 29.5], "остаток посчитан от напечатанного");
+
+  // те же файлы, но по одному и в разные дни
+  const first = load(app(), month, "A", NOW);
+  const second = load(first.after, fresh, "B", NOW + 1000);
+  const live = (s: AppState) => s.operations.filter((o) => !o.deleted).length;
+  eq([second.b.plans[0].rows.map((r) => r.status).sort(), live(second.after), currentBalance(second.after, "tinkoff")], [["known", "known", "known", "known", "new"], 5, 29.5], "загруженное по выписке справка не задваивает");
+  eq([second.b.plans[0].missed, load(second.after, fresh, "C", NOW + 2000).b.plans[0].rows.every((r) => r.status === "known"), load(second.after, month, "D", NOW + 3000).b.plans[0].rows.every((r) => r.status === "known")], [null, true, true], "и в третий раз тоже, в любом порядке");
+  const undone = undoImport(second.after, "B", NOW + 4000);
+  eq([live(undone), currentBalance(undone, "tinkoff"), load(undone, fresh, "E", NOW + 5000).b.plans[0].rows.filter((r) => r.status === "new").length], [4, 50, 1], "отмена второй загрузки первую не трогает");
+  // то, что решили не учитывать, второй раз не спросят
+  const skipped = applyBatch(app(), plan(app(), [["tinkoff", month]]), { ...NO_CHOICES, rows: { [month.rows[3].key]: { kind: "skip" } } }, NOW, "A");
+  eq(load(skipped, fresh, "B", NOW + 1000).b.asks.length, 0, "решение не учитывать помнится");
+  // другая операция на ту же сумму в тот же день: время разное
+  const extra = spravka("08.03.2026", "20.04.2026", [...same, row("11.03.2026", "15:00", "-700.00", "Оплата в KIOSK KAZAN RUS")], "1 500.00", "2 250.00");
+  eq(load(first.after, extra, "B", NOW + 1000).b.plans[0].rows.map((r) => [r.row.time, r.status]).filter(([, s]) => s === "new"), [["15:00", "new"]], "третья покупка на ту же сумму это новая");
+
+  const renamed = spravka("08.03.2026", "20.04.2026", [row("11.03.2026", "15:00", "-700.00", "Оплата в KIOSK N2"), row("11.03.2026", "10:00", "-700.00", "Оплата в KIOSK N1"), row("11.03.2026", "10:00", "-700.00", "Оплата в KIOSK N1")], "0.00", "2 100.00");
+  eq(load(first.after, renamed, "B", NOW + 1000).b.plans[0].rows.map((r) => [r.row.time, r.status]), [["15:00", "new"], ["10:00", "known"], ["10:00", "known"]], "при одинаковой сумме решает время");
+
+  // пропуск между файлами и между загрузками
+  const late = spravka("10.04.2026", "20.04.2026", [row("10.04.2026", "09:00", "-20.50", "Оплата в KIOSK KAZAN RUS")], "0.00", "20.50");
+  const GAP = { from: "2026-04-04", to: "2026-04-10", kop: null };
+  eq([mergeStatements([month, late])[0].gaps, load(first.after, late, "B", NOW + 1000).b.plans[0].missed], [[GAP], GAP], "пропущенные дни видно и без остатков");
+  const next = spravka("05.04.2026", "20.04.2026", [row("10.04.2026", "09:00", "-20.50", "Оплата в KIOSK KAZAN RUS")], "0.00", "20.50");
+  eq([mergeStatements([month, next])[0].gaps, load(first.after, next, "B", NOW + 1000).b.plans[0].missed], [undefined, null], "следующий день это не пропуск");
+  const ya1 = stmt("yandex", [["2026-11-05", "10:00", 500, "Пополнение"]], { to: "2026-11-10" });
+  const ya2 = stmt("yandex", [["2026-11-21", "10:00", -100, "Оплата товаров и услуг KIOSK"]], { from: "2026-11-20", openingKop: 30000, closingKop: 20000 });
+  const was = applyBatch(app(), plan(app(), [["yandex", ya1]]), NO_CHOICES, NOW, "A");
+  eq([plan(was, [["yandex", ya2]]).plans[0].missed, plan(was, [["yandex", { ...ya2, openingKop: 50000, closingKop: 40000 }]]).plans[0].missed], [{ from: "2026-11-10", to: "2026-11-20", kop: -20000 }, null], "остаток прежний, значит, за эти дни ничего и не было");
+}
+
+// ----- Продукты Яндекса -----
+{
+  const about = (product: string, no: string) => ["сообщает, что между Вами и Банком заключён договор Дата рождения 01.01.1990", `№ ${no} от 01.03.2026 в рамках продукта Паспорт РФ № 0000 000000`, `«${product}» (далее — «Договор»).`];
+  const PAY = "Погашение основного долга по договору № КС20260301000000002222";
+  const rows = [y("Оплата товаров и услуг KIOSK", "03.11.2026", "10:00", "–700,00"), y(PAY, "05.11.2026", "09:31", "+500,00")];
+  const read = (product: string, opening: string, totals: [string, string, string], extra: string[] = [], list = rows) => parseStatement(linesFromText([yandex("01.11.2026", "30.11.2026", opening, list, totals, [...about(product, "КС20260301000000002222"), ...extra])]));
+  const look3 = (s: Statement) => [s.kind, s.tail, s.openingKop, s.closingKop, s.limitKop];
+  const debt = read("Кредитная карта Пэй", "–1 000,00", ["–1 200,00", "–700,00", "+500,00"]);
+  eq(look3(debt), ["credit_card", "2222", -100000, -120000, undefined], "кредитка узнана по названию продукта, долг с минусом");
+  eq(look3(read("Кредитная карта Пэй", "1 000,00", ["1 200,00", "–700,00", "+500,00"])), ["credit_card", "2222", -100000, -120000, undefined], "долг напечатан без минуса");
+  eq(look3(read("Карта с кредитным лимитом", "9 000,00", ["8 800,00", "–700,00", "+500,00"], ["Кредитный лимит 10 000,00 ₽"])), ["credit_card", "2222", -100000, -120000, 1000000], "вместо долга напечатан остаток лимита");
+  eq(code(() => read("Потребительский кредит", "1 000,00", ["800,00", "–700,00", "+500,00"])), "not-statement", "выписка по самому кредиту не нужна");
+  const save = read("Накопительный счёт", "1 000,00", ["1 500,00", "–0,00", "+500,00"], [], [y(INSIDE, "05.11.2026", "09:31", "+500,00")]);
+  eq([save.kind, newAccountName(app(), save), accountFor(app(), save)], ["deposit", "Яндекс Банк, накопления", null], "накопления с такой же таблицей не садятся на карту");
+
+  const split = (name: string, more: AppState["accounts"] = []) => app([], { accounts: [...app().accounts, { id: "cc", name, baseBalance: 0, kind: "credit_card", creditLimit: 10000 }, ...more] } as Partial<AppState>);
+  eq(accountFor(split("Сплит", [{ id: "x", name: "Кредитка", baseBalance: 0, kind: "credit_card" }]), debt), "cc", "из двух кредиток Яндексу подходит Сплит");
+  eq([accountFor(split("Сплит"), debt), accountFor(split("Кредитка"), debt), accountFor(split("Сбер, кредитка"), debt), accountFor(app(), debt)], ["cc", "cc", null, null], "кредитка ложится на свой счёт, даже если банк в имени не назван");
+
+  // погашение видно и в карте, и в кредитке
+  const card = stmt("yandex", [["2026-11-05", "09:30", -500, PAY], ["2026-11-06", "10:00", -90, "Оплата товаров и услуг KIOSK"]]);
+  const s = split("Сплит");
+  const b = plan(s, [["yandex", card], ["cc", debt]]);
+  const after = applyBatch(s, b, NO_CHOICES, NOW, "A");
+  eq([summarize(b, NO_CHOICES).pairs, summarize(b, NO_CHOICES).incomeKop, currentBalance(after, "cc"), after.operations.filter((o) => o.type === "transfer").map((o) => [o.accountId, o.toAccountId, o.amount])], [1, 0, -1200, [["yandex", "cc", 500]]], "погашение это один перевод, а не доход");
+  const alone = applyBatch(s, plan(s, [["yandex", card]]), NO_CHOICES, NOW, "A");
+  const then = plan(alone, [["cc", debt]]);
+  eq([then.plans[0].rows.map((r) => r.status), applyBatch(alone, then, NO_CHOICES, NOW + 1000, "B").operations.length], [["new", "matched"], 3], "и если кредитку догрузили потом");
+
+  // накопления догрузили потом: переводы, которые тогда пропустили, теперь видны
+  const main = stmt("yandex", [["2026-11-05", "09:31", -500, INSIDE]], { openingKop: 90000, closingKop: 40000 });
+  const one = applyBatch(app(), plan(app(), [["yandex", main]]), NO_CHOICES, NOW, "A");
+  const two = buildBatch(one, [{ statement: save, account: { id: "save", name: "Яндекс Банк, накопления", baseBalance: 1000 } }]);
+  const done = applyBatch(one, two, NO_CHOICES, NOW + 1000, "B");
+  eq([one.operations.length, done.operations.map((o) => [o.type, o.accountId, o.toAccountId]), currentBalance(done, "yandex"), currentBalance(done, "save")], [0, [["transfer", "yandex", "save"]], 400, 1500], "накопления приходят отдельно, остаток карты не сдвигается");
 }
 
 files()

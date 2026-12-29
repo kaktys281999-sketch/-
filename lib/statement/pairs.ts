@@ -15,6 +15,10 @@ const BLIND_MIN = 15;
 
 const MOVABLE = new Set(["person", "own", "other"]);
 const waiting = (r: PlanRow) => r.status === "new" || r.status === "old";
+// Погашение кредитки своего же банка. В выписке карты это уход денег, в выписке
+// кредитки приход
+const repays = (r: PlanRow) => r.about.kind === "credit" && (r.about.card || /сплит/i.test(r.row.text));
+const isCredit = (p: Plan) => p.statement.kind === "credit_card";
 
 // Насколько строка похожа на перевод себе в банк второй стороны. null это «нет»
 function evidence(r: PlanRow, bank0: string, otherBank: string, who: Owner): number | null {
@@ -33,6 +37,12 @@ const CODE = /(?=[A-Z0-9]*\d{8})[A-Z0-9]{16,}/g;
 function sameCode(a: PlanRow, b: PlanRow): boolean {
   const codes = new Set(a.row.text.match(CODE) ?? []);
   return codes.size > 0 && (b.row.text.match(CODE) ?? []).some((c) => codes.has(c));
+}
+
+function repayWeight(o: { r: PlanRow; plan: Plan }, i: { r: PlanRow; plan: Plan }): number | null {
+  if (!isCredit(i.plan) || isCredit(o.plan) || o.plan.statement.bank !== i.plan.statement.bank) return null;
+  const days = Math.abs(dayDiff(o.r.row.date, i.r.row.date));
+  return days > 1 ? null : 4000 - days * 500 - Math.min(minutesApart(o.r.row, i.r.row) ?? 0, DAY_MIN) / 10;
 }
 
 function pairWeight(out: PlanRow, inn: PlanRow, outBank: string, inBank: string, who: Owner): number | null {
@@ -56,7 +66,8 @@ export function pairTransfers(plans: Plan[], who: Owner, apart: ReadonlySet<stri
   const ins = new Map<number, { r: PlanRow; plan: Plan }[]>();
   for (const plan of plans) {
     for (const r of plan.rows) {
-      if (!waiting(r) || !MOVABLE.has(r.about.kind)) continue;
+      const loan = r.row.kop < 0 ? repays(r) : isCredit(plan) && r.about.kind === "credit";
+      if (!waiting(r) || !(loan || MOVABLE.has(r.about.kind))) continue;
       const map = r.row.kop < 0 ? outs : ins;
       const kop = Math.abs(r.row.kop);
       const list = map.get(kop);
@@ -71,7 +82,9 @@ export function pairTransfers(plans: Plan[], who: Owner, apart: ReadonlySet<stri
       to.map((i) =>
         o.plan === i.plan || apart.has(o.r.row.key)
           ? null
-          : pairWeight(o.r, i.r, o.plan.statement.bank, i.plan.statement.bank, who)
+          : repays(o.r)
+            ? repayWeight(o, i)
+            : pairWeight(o.r, i.r, o.plan.statement.bank, i.plan.statement.bank, who)
       )
     );
     assign(weights).forEach((j, i) => {
