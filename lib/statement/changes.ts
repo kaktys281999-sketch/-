@@ -54,7 +54,10 @@ export function findChanges(state: AppState): Change[] {
   const byId = new Map(live.map((o) => [o.id, o]));
   const out: Change[] = [];
 
+  const loadedAt = Math.max(0, ...(state.bankImports ?? []).filter((i) => !i.undone).map((i) => i.at));
   for (const rule of activeSubscriptions(state)) {
+    // владелец поправил платёж уже после загрузки, ему виднее
+    if ((rule.updatedAt ?? 0) > loadedAt) continue;
     const title = rule.title || rule.note || rule.category;
     const paid = live.filter((o) => o.recurringId === rule.id).sort((a, b) => (a.date < b.date ? -1 : 1));
     const last = paid[paid.length - 1];
@@ -135,7 +138,7 @@ function newMonthly(state: AppState, live: Operation[], until: string): Change[]
     if (last.date < addDaysISO(until, -45)) continue;
     const title = last.note.trim();
     const note = noteKey(title);
-    if (rules.some((r) => Math.max(similarity(title, r.title || r.note || ""), similarity(r.title || r.note || "", title)) >= 0.8)) continue;
+    if (rules.some((r) => sameService(title, r.title || r.note || ""))) continue;
     const perMonth = new Map<string, number>();
     for (const o of list) perMonth.set(monthKeyFromISO(o.date), (perMonth.get(monthKeyFromISO(o.date)) ?? 0) + o.amount);
     const sums = [...perMonth.values()];
@@ -160,6 +163,16 @@ function newMonthly(state: AppState, live: Operation[], until: string): Change[]
     });
   }
   return out;
+}
+
+// Это уже стоит в плане, пусть и названо иначе: «Хостинг голландский» и «VPN Голландия».
+// Одного общего корня хватает, если он не из слов, которые есть у всех
+const COMMON = /^(?:яндекс|сервер|подпис|оплат|кредит|мобиль|интерн|хостин)/;
+export function sameService(a: string, b: string): boolean {
+  if (Math.max(similarity(a, b), similarity(b, a)) >= 0.8) return true;
+  const words = (x: string) => noteKey(x).split(/[^\p{L}]+/u).filter((w) => w.length >= 6 && !COMMON.test(w));
+  const other = words(b);
+  return words(a).some((w) => other.some((v) => v.slice(0, 5) === w.slice(0, 5)));
 }
 
 // Одно место, раз в месяц, месяцы подряд, близкий день и сумма

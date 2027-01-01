@@ -8,7 +8,8 @@
 // Ответ пишет запись или правит её. Остаток счёта, по чьей выписке строка, от ответа не
 // меняется, его назвал банк.
 import { Account, AppState, BankRow, Operation } from "../types";
-import { activeReconciliation, noteKey } from "../calc";
+import { activeReconciliation, noteKey, reconcileGap } from "../calc";
+import { addDaysISO } from "../format";
 import { momentOfKey } from "./core";
 import { monthsFor, openLedger } from "./ledger";
 import { dayDiff, memoryKey, Move, movesOf } from "./match";
@@ -200,6 +201,23 @@ export function sameHere(state: AppState, was: Operation): string[] {
   return state.operations
     .filter((o) => ids.has(o.id) && !o.deleted && !o.recurringId && o.type === was.type && o.category === was.category && noteKey(o.note) === noteKey(was.note))
     .map((o) => o.id);
+}
+
+// ----- Наличные -----
+
+const CASH_GAP = 500;
+
+// Наличные сверили, а по записям их было больше или меньше. Банк их не видит, поэтому
+// знает, что с ними стало, только владелец. У карт такую разницу объяснит выписка
+export interface CashGap {
+  accountId: string;
+  amount: number; // минус ушло без записи, плюс появилось
+  date: string; // запись ставим днём раньше сверки, тогда остаток от неё не сдвинется
+}
+export function cashGap(state: AppState): CashGap | null {
+  const cash = state.accounts.find(isCash);
+  const gap = cash && reconcileGap(state, cash.id);
+  return gap && Math.abs(gap.amount) >= CASH_GAP ? { accountId: cash.id, amount: gap.amount, date: addDaysISO(gap.date, -1) } : null;
 }
 
 // Сколько операций не попало в учёт и ждёт ответа

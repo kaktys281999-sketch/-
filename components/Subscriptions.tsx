@@ -496,26 +496,116 @@ function SubForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+// ===== Оплата за месяц =====
+
+// Месяц можно сменить: аренду за ноябрь вспоминают и в январе. Раньше отметить получалось
+// только нынешний, и прошедший оставался дырой в истории
+function PayCard({ rule, month, onMonth }: { rule: RecurringRule; month: string; onMonth: (m: string) => void }) {
+  const { state, paySubscription, unpaySubscription } = useStore();
+  const now = monthKey(new Date());
+  const paidOp = state.operations.find((o) => o.id === `rec-${rule.id}-${month}` && !o.deleted);
+  // чем платили в последний раз, тем, скорее всего, и теперь
+  const lastPaid = state.operations
+    .filter((o) => !o.deleted && o.recurringId === rule.id)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const due = subscriptionDay(rule, month);
+  const [account, setAccount] = useState(paidOp?.accountId ?? lastPaid?.accountId ?? rule.accountId);
+  const [amount, setAmount] = useState(String(paidOp?.amount ?? rule.amount));
+  // прошедший месяц платили в свой срок, нынешний и будущий сегодня
+  const [date, setDate] = useState(paidOp?.date ?? (month < now ? due : todayISO()));
+  const [error, setError] = useState(false);
+  const first = rule.startMonth && rule.startMonth < now ? rule.startMonth : now;
+
+  function pay() {
+    const sum = Math.abs(Number(amount.replace(/\s/g, "").replace(",", ".")));
+    if (!sum || Number.isNaN(sum)) return setError(true);
+    paySubscription(rule.id, { amount: sum, accountId: account, date, month });
+    setError(false);
+  }
+
+  const arrow = "k chip odin text-[16px]";
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[16px] font-bold tracking-[-0.01em]">{monthLabel(month)}</div>
+          <div className={`text-[13px] ${paidOp ? "text-pos" : "text-dim"}`}>
+            {paidOp ? `оплачено ${formatDateShort(paidOp.date)}` : month < now ? "не отмечено" : "ещё не оплачено"}
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-1.5">
+          <button type="button" disabled={month <= first} onClick={() => onMonth(shiftMonth(month, -1))} aria-label="Прошлый месяц" className={arrow}>
+            ‹
+          </button>
+          <button type="button" disabled={month > now} onClick={() => onMonth(shiftMonth(month, 1))} aria-label="Следующий месяц" className={arrow}>
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="block text-[13px] text-dim">
+          Сколько, ₽
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            value={amount}
+            onChange={(e) => {
+              if (error) setError(false);
+              setAmount(e.target.value);
+            }}
+            onWheel={(e) => e.currentTarget.blur()}
+            className="field mt-1 min-h-[44px] w-full px-3 text-[16px]"
+          />
+        </label>
+        <label className="block text-[13px] text-dim">
+          Когда
+          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="field mt-1 min-h-[44px] w-full px-3 text-[16px]" />
+        </label>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {state.accounts.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => setAccount(a.id)}
+            aria-pressed={account === a.id}
+            className={`px-3 py-1.5 text-[13px] font-medium ${account === a.id ? "k on chip" : "k chip"}`}
+          >
+            {a.name}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="mt-2 text-error text-[13px] font-medium">Введите сумму больше нуля</p>}
+
+      <div className="mt-3 flex gap-2.5">
+        <button type="button" onClick={pay} className="k k--i btn-primary flex-[2] text-[15px]">
+          {paidOp ? "Сохранить" : "Отметить оплату"}
+        </button>
+        {paidOp && (
+          <button type="button" onClick={() => unpaySubscription(rule.id, month)} className="k btn-quiet text-error flex-1 text-[15px]">
+            Отменить
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function subscriptionDay(rule: RecurringRule, month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const day = Math.min(Math.max(1, rule.dayOfMonth || 1), new Date(y, m, 0).getDate());
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
 // ===== Детали подписки =====
 
 function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void }) {
-  const {
-    state,
-    paySubscription,
-    unpaySubscription,
-    updateRecurring,
-    deleteRecurring,
-  } = useStore();
-  const month = monthKey(new Date());
-  const paidOp = state.operations.find(
-    (o) => o.id === `rec-${rule.id}-${month}` && !o.deleted
-  );
-  const paid = !!paidOp;
-  const [payAccount, setPayAccount] = useState(paidOp?.accountId ?? rule.accountId);
-  const [payAmount, setPayAmount] = useState(
-    String(paidOp?.amount ?? rule.amount)
-  );
-  const [payError, setPayError] = useState(false);
+  const { state, updateRecurring, deleteRecurring } = useStore();
+  const [month, setMonth] = useState(monthKey(new Date()));
   const [editing, setEditing] = useState(false);
 
   const accountName = (id: string) =>
@@ -523,21 +613,6 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
   const fieldCls =
     "field w-full min-h-[44px] px-3.5 py-2.5";
 
-  function pay() {
-    const sum = Math.abs(Number(payAmount.replace(/\s/g, "").replace(",", ".")));
-    if (!sum || Number.isNaN(sum)) {
-      setPayError(true);
-      return;
-    }
-    // при правке сохраняем исходную дату платежа, чтобы он не «переехал»
-    paySubscription(rule.id, {
-      amount: sum,
-      accountId: payAccount,
-      date: paidOp?.date,
-      month,
-    });
-    setPayError(false);
-  }
   const history = state.operations
     .filter((o) => !o.deleted && o.recurringId === rule.id)
     .sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -572,85 +647,7 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
         </div>
       </Card>
 
-      {/* Оплата за текущий месяц (сумма редактируется — может отличаться от типовой) */}
-      {!editing && (
-        <Card>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="label">
-              {monthLabel(month)} · оплата
-            </span>
-            {paid && (
-              <span className="text-[13px] font-medium text-pos">
-                оплачено
-              </span>
-            )}
-          </div>
-
-          <label className="mb-1 block text-[13px] text-dim">
-            Сумма в этом месяце
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            value={payAmount}
-            onChange={(e) => {
-              if (payError) setPayError(false);
-              setPayAmount(e.target.value);
-            }}
-            onWheel={(e) => e.currentTarget.blur()}
-            placeholder={formatMoney(rule.amount)}
-            className={fieldCls}
-          />
-          {rule.amount > 0 && (
-            <div className="mt-1 text-[12px] text-dim">
-              Типовая: {formatMoney(rule.amount)} · меняется только этот месяц
-            </div>
-          )}
-
-          <div className="mt-2 flex flex-wrap gap-2">
-            {state.accounts.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => setPayAccount(a.id)}
-                className={`px-3 py-1.5 text-[13px] font-medium ${
-                  payAccount === a.id
-                    ? "k on chip"
-                    : "k chip"
-                }`}
-              >
-                {a.name}
-              </button>
-            ))}
-          </div>
-
-          {payError && (
-            <p className="mt-2 text-error text-[13px] font-medium">
-              Введите сумму больше нуля
-            </p>
-          )}
-
-          <div className="mt-3 flex gap-2.5">
-            <button
-              type="button"
-              onClick={pay}
-              className="k k--i btn-primary flex-[2] text-[15px]"
-            >
-              {paid ? "Сохранить сумму" : "Оплатить"}
-            </button>
-            {paid && (
-              <button
-                type="button"
-                onClick={() => unpaySubscription(rule.id, month)}
-                className="k btn-quiet text-error flex-1 text-[15px]"
-              >
-                Отменить
-              </button>
-            )}
-          </div>
-        </Card>
-      )}
+      {!editing && <PayCard key={month} rule={rule} month={month} onMonth={setMonth} />}
 
       {/* Редактирование */}
       {editing && (

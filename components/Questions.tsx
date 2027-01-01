@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { AppState } from "@/lib/types";
+import { AppState, Operation } from "@/lib/types";
+import { TYPES } from "@/lib/categories";
 import { categoryShort } from "@/lib/categoryStyle";
-import { formatDateShort, plural } from "@/lib/format";
-import { Answer, Question, QuestionItem, questionsOf, waitingCount } from "@/lib/statement/questions";
+import { formatDateShort, formatMoney, plural } from "@/lib/format";
+import { Answer, CashGap, cashGap, Question, QuestionItem, questionsOf, waitingCount } from "@/lib/statement/questions";
 import { manualEra, NewCredit, Target } from "@/lib/statement/plan";
-import { Card } from "./ui";
+import { Card, NumberInput } from "./ui";
 import { accountName, ops, periodText, rub, sameTarget, targetLook, TargetTag } from "./statement/parts";
 import { Ask, TargetPicker } from "./statement/TargetPicker";
 
@@ -17,8 +18,9 @@ const ROWS_SHOWN = 5;
 const firstName = (label: string) => label.replace(/ \p{Lu}\.$/u, "");
 
 export function QuestionsSheet({ onClose }: { onClose: () => void }) {
-  const { state, answerQuestions } = useStore();
+  const { state, answerQuestions, addOperation, deleteOperation } = useStore();
   const all = useMemo(() => questionsOf(state), [state]);
+  const gap = useMemo(() => cashGap(state), [state]);
   // порядок держим тот, что был при открытии: список не должен прыгать под рукой
   const order = useRef<string[]>([]);
   for (const q of all) if (!order.current.includes(q.key)) order.current.push(q.key);
@@ -125,6 +127,22 @@ export function QuestionsSheet({ onClose }: { onClose: () => void }) {
           {block("Ждут ответа", "В доходы и траты эти операции пока не вошли. Остатки на счетах верные", waiting)}
           {block("Внесено дважды", "Похожая запись у вас уже была, вы вносили её сами", twice)}
           {block("Записано наугад", "Приложение не знало, что это, и положило в «Остальное» или «Прочий доход»", check)}
+          {gap && (
+            <Cash
+              key={gap.amount}
+              gap={gap}
+              onGive={(op) => {
+                const id = addOperation(op);
+                setLast({
+                  text: `Записано. Наличные, ${categoryShort(op.category).toLowerCase()}`,
+                  undo: () => {
+                    deleteOperation(id);
+                    setLast(null);
+                  },
+                });
+              }}
+            />
+          )}
           {block("Добавлено галочкой", `Это время до ${formatDateShort(manualEra(state) ?? "")}, когда вы вели учёт сами и эти операции не внесли`, old, old.length > 1 && (
             <div className="px-5 pb-2 pt-1">
               <button type="button" onClick={dropOld} className="k btn-tint min-h-[40px] px-3.5 text-[14px]">
@@ -132,7 +150,7 @@ export function QuestionsSheet({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           ))}
-          {!list.length && (
+          {!list.length && !gap && (
             <Card>
               <p className="py-10 text-center text-[15px] text-dim">Вопросов нет, всё понятно</p>
             </Card>
@@ -148,6 +166,71 @@ export function QuestionsSheet({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+// Наличные, которые ушли или появились без записи. Можно разложить по частям: записал
+// одну, вопрос остаётся про остаток
+function Cash({ gap, onGive }: { gap: CashGap; onGive: (op: Omit<Operation, "id">) => void }) {
+  const income = gap.amount > 0;
+  const total = Math.abs(gap.amount);
+  const [sum, setSum] = useState(total);
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState(gap.date);
+  const types = TYPES.filter((t) => (income ? t.type === "income" : t.type === "expense_personal" || t.type === "expense_work"));
+  const amount = Math.min(total, Math.max(0, sum));
+  return (
+    <Card className="!px-0 !pb-4 !pt-4">
+      <div className="px-5">
+        <div className="zag">{income ? "Появились наличные" : "Наличные ушли без записи"}</div>
+        <div className="num mt-2 text-[34px] leading-none">{formatMoney(total)}</div>
+        <p className="mt-2 text-[13px] leading-snug text-dim">
+          {income
+            ? "На руках больше, чем по записям. Кто дал? Можно записать по частям"
+            : "На руках меньше, чем по записям. На что ушли? Можно записать по частям, остаток от этого не изменится"}
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <label className="block text-[13px] text-dim">
+            Сколько, ₽
+            <NumberInput value={sum} onCommit={(n) => setSum(Math.min(total, Math.max(0, n)))} className="field mt-1 min-h-[44px] w-full px-3 text-[16px]" />
+          </label>
+          <label className="block text-[13px] text-dim">
+            Когда
+            <input
+              type="date"
+              value={date}
+              max={gap.date}
+              onChange={(e) => e.target.value && setDate(e.target.value > gap.date ? gap.date : e.target.value)}
+              className="field mt-1 min-h-[44px] w-full px-3 text-[16px]"
+            />
+          </label>
+        </div>
+        <label className="mt-2.5 block text-[13px] text-dim">
+          {income ? "От кого или за что" : "На что"}
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value.slice(0, 120))}
+            placeholder={income ? "" : "не помню"}
+            className="field mt-1 min-h-[44px] w-full px-3 text-[16px]"
+          />
+        </label>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {types.flatMap((t) =>
+            t.categories.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                disabled={!amount}
+                onClick={() => onGive({ date, type: t.type, category: c.name, amount, accountId: gap.accountId, note: note.trim() || "Наличные без записи" })}
+                className="k chip min-h-[40px] max-w-full truncate px-3.5 text-[14px] font-medium"
+              >
+                {categoryShort(c.name)}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -352,7 +435,7 @@ function guessText(t: Target, state: AppState): string {
 // этом надо сказать прямо
 export function QuestionsCard({ state, onOpen }: { state: AppState; onOpen: () => void }) {
   const n = waitingCount(state);
-  const check = useMemo(() => (n ? 0 : questionsOf(state).length), [state, n]);
+  const check = useMemo(() => (n ? 0 : questionsOf(state).length + Number(Boolean(cashGap(state)))), [state, n]);
   if (!n && !check) return null;
   return (
     <div className="card flex items-center justify-between gap-3 p-4 md:col-span-2">

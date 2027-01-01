@@ -798,6 +798,40 @@ export function currentBalance(state: AppState, accountId: string): number {
   return round2(acc.baseBalance + deltas.reduce((s, d) => s + d.delta, 0));
 }
 
+// Сколько денег сошлось при последней сверке только потому, что владелец вписал другую
+// цифру. Минус значит, что ушло без записи, плюс, что появилось. Всё, что с тех пор
+// внесли за дни после прошлой сверки, разницу объясняет. Правки ещё более ранней истории
+// сюда не попадают: прошлая сверка их уже закрыла
+export function reconcileGap(state: AppState, accountId: string): { amount: number; date: string } | null {
+  const acc = state.accounts.find((a) => a.id === accountId);
+  const r = acc && activeReconciliation(acc);
+  if (!r?.prev) return null;
+  const { prev } = r;
+  const since = accountDeltas(state, accountId).reduce((s, d) => s + (d.date > prev.date && coveredByReconciliation(d, r) ? d.delta : 0), 0);
+  return { amount: round2(r.balance - prev.balance - since), date: r.date };
+}
+
+// Сверяли давно или впервые, тогда смотрим на три месяца
+const GAP_DAYS = 92;
+
+// Сверка наличных, сделанная прошлой версией, начала не помнит. Восстанавливаем его по
+// записям, которые тогда уже были. Правка одинаковая на всех устройствах
+export function withReconcileStart(state: AppState): AppState {
+  const cash = state.accounts.find((a) => a.id === "cash" || a.name.trim().toLowerCase() === "наличные");
+  const r = cash && activeReconciliation(cash);
+  if (!cash || !r || r.prev || r.adjustment === undefined) return state;
+  const date = addDaysISO(r.date, -GAP_DAYS);
+  const then = accountDeltas(state, cash.id).reduce(
+    (s, d) => s + (d.date > date && coveredByReconciliation(d, r) && (d.at === undefined || d.at <= r.at) ? d.delta : 0),
+    0
+  );
+  const prev = { date, balance: round2(r.balance - r.adjustment - then) };
+  return {
+    ...state,
+    accounts: state.accounts.map((a) => (a.id === cash.id ? { ...a, reconciled: { ...r, prev }, updatedAt: (a.updatedAt ?? 0) + 1 } : a)),
+  };
+}
+
 // Какие счета пора сверить с банком: давно не сверяли (по умолчанию 14 дней)
 // или не сверяли вовсе, а по счёту есть движение или остаток. Пустые
 // неиспользуемые счета не тревожат.
@@ -844,6 +878,13 @@ export function reconcileAccount(
   const upToToday = deltas.filter((d) => d.date <= today).reduce((s, d) => s + d.delta, 0);
   const balance = round2(value);
   const base = round2(balance - upToToday);
+  const expected = accountBalanceAt(state, accountId, today);
+  // второй раз за день вписали другую цифру: начало прежнее, иначе разница потерялась бы
+  const acc = state.accounts.find((a) => a.id === accountId);
+  const last = acc && activeReconciliation(acc);
+  const from = last && last.date < today ? last.date : addDaysISO(today, -GAP_DAYS);
+  const since = deltas.reduce((s, d) => s + (d.date > from && d.date <= today ? d.delta : 0), 0);
+  const prev = (last?.date === today && last.prev) || { date: from, balance: round2(expected - since) };
   return {
     baseBalance: base,
     reconciled: {
@@ -851,7 +892,8 @@ export function reconcileAccount(
       balance,
       at: now,
       dayKeys: deltas.filter((d) => d.date === today).map((d) => d.key),
-      adjustment: round2(balance - accountBalanceAt(state, accountId, today)),
+      adjustment: round2(balance - expected),
+      prev,
       base,
     },
   };

@@ -1,14 +1,14 @@
 // Вопросы про непонятные операции: что ждёт ответа, что записано наугад, что внесено
 // дважды. Запуск: npm test. Имена, места и суммы вымышлены, репозиторий открытый.
 import { AppState, Credit, Debt, Operation, RecurringRule } from "../types";
-import { currentBalance, monthSummary } from "../calc";
+import { currentBalance, monthSummary, reconcileAccount, reconcileGap, withReconcileStart } from "../calc";
 import { canonicalJson, fromPayload, mergeStates, toPayload } from "../sync";
 import { applyBatch, lastImport, undoImport } from "./apply";
-import { findChanges } from "./changes";
+import { findChanges, sameService } from "./changes";
 import { assignKeys, Row, Statement } from "./core";
 import { describe, isNameless, kindOfPlace, labelOfPlace } from "./places";
 import { Batch, buildBatch, Choices, isWaiting, NO_CHOICES, PlanRow, summarize, Target } from "./plan";
-import { Answer, answerRows, Question, questionsOf, revertAnswer, sameHere, waitingCount } from "./questions";
+import { Answer, answerRows, cashGap, Question, questionsOf, revertAnswer, sameHere, waitingCount } from "./questions";
 
 let passed = 0;
 let failed = 0;
@@ -308,6 +308,40 @@ function guessed(s: AppState, list: Statement[], to: (r: PlanRow) => Target = wa
   eq([currentBalance(s, "tinkoff"), currentBalance(answer(s, questionsOf(s)[0], op0("Разовые сделки", "Зоя")), "tinkoff")], [3940, 3940], "вопрос без ответа остаток не портит, и ответ тоже");
 }
 
+// ----- Наличные без записи -----
+{
+  const DAY = Date.parse("2026-12-10T12:00:00+03:00");
+  const cash = (s: AppState, value: number, at = DAY) => ({ ...s, accounts: s.accounts.map((a) => (a.id === "cash" ? { ...a, ...reconcileAccount(s, "cash", value, "2026-12-10", at) } : a)) });
+  const spend = (date: string, amount: number, p: Partial<Operation> = {}) => op(date, amount, "Наличные", { accountId: "cash", updatedAt: DAY + 60000, ...p });
+  const base = app({ operations: [op("2026-11-01", 9000, "", { type: "transfer", category: "", toAccountId: "cash" }), op("2026-11-15", 2500, "Мебель", { accountId: "cash" })] });
+  const s = cash(base, 1000);
+  eq([currentBalance(base, "cash"), currentBalance(s, "cash"), cashGap(s)], [7000, 1000, { accountId: "cash", amount: -6000, date: "2026-12-09" }], "по записям было больше, разница ушла без записи");
+  const some = { ...s, operations: [...s.operations, spend("2026-11-01", 2000)] };
+  eq([cashGap(some)?.amount, currentBalance(some, "cash")], [-4000, 1000], "внесли забытую трату, вопрос про остаток, а на руках столько же");
+  const got = { ...some, operations: [...some.operations, spend("2026-11-25", 3000, { type: "income", category: "Проектные выплаты" })] };
+  eq([cashGap(got)?.amount, currentBalance(got, "cash")], [-7000, 1000], "вспомнили приход, значит, потрачено ещё больше");
+  eq(cashGap({ ...got, operations: [...got.operations, spend("2026-12-09", 7000)] }), null, "всё объяснено");
+  eq([cashGap({ ...got, operations: [...got.operations, spend("2026-12-11", 500)] })?.amount, currentBalance({ ...got, operations: [...got.operations, spend("2026-12-11", 500)] }, "cash")], [-7000, 500], "трата после сверки разницу не объясняет, она уменьшает остаток");
+  const edited = { ...s, operations: s.operations.map((o) => (o.amount === 2500 ? { ...o, amount: 4500, updatedAt: DAY + 9 } : o)) };
+  eq(cashGap(edited)?.amount, -4000, "поправили старую запись, разница пересчиталась");
+  // история до прошлой сверки уже закрыта ею
+  const early = app({ operations: [op("2026-08-01", 3000, "", { type: "transfer", category: "", accountId: "cash", toAccountId: "yandex" }), ...base.operations] });
+  const first = { ...early, accounts: early.accounts.map((a) => (a.id === "cash" ? { ...a, ...reconcileAccount(early, "cash", 500, "2026-10-03", DAY - 1) } : a)) };
+  const second = cash(first, 1000);
+  const without = { ...second, operations: second.operations.map((o) => (o.amount === 3000 ? { ...o, deleted: true, updatedAt: DAY + 5 } : o)) };
+  eq([cashGap(second)?.amount, cashGap(without)?.amount, currentBalance(without, "cash")], [-6000, -6000, 1000], "убрали летнюю запись, осенней разницы это не касается");
+  eq([cashGap(cash(second, 400, DAY + 5))?.amount, cashGap(cash({ ...second, operations: [...second.operations, spend("2026-12-09", 6000)] }, 1000, DAY + 90000))], [-6600, null], "вписали другую цифру в тот же день, начало прежнее");
+  // сверка прошлой версии начала не помнит, а после неё уже внесли трату
+  const old = { ...second, operations: [...second.operations, spend("2026-11-20", 1500)], accounts: second.accounts.map((a) => (a.id === "cash" ? { ...a, reconciled: { ...a.reconciled!, prev: undefined } } : a)) };
+  const healed = withReconcileStart(old);
+  eq([cashGap(old), cashGap(healed)?.amount, currentBalance(healed, "cash"), withReconcileStart(healed) === healed], [null, -4500, 1000, true], "начало восстановлено, второй раз ничего не меняется");
+  const cleaned = { ...healed, operations: healed.operations.map((o) => (o.amount === 3000 ? { ...o, deleted: true, updatedAt: DAY + 7 } : o)) };
+  eq(cashGap(cleaned)?.amount, -4500, "и летние правки ему не мешают");
+  eq([cashGap(cash(base, 7000)), cashGap(cash(base, 6800)), cashGap(base)], [null, null, null], "сошлось, мелочь и не сверяли");
+  eq(cashGap(cash(base, 12000))?.amount, 5000, "на руках больше, кто-то дал");
+  eq(reconcileGap(s, "yandex"), null, "карту не сверяли, спрашивать не о чем");
+}
+
 // ----- Поправил одну, поправь и остальные -----
 {
   const s = load(app(), [stmt("yandex", [["2026-11-03", "10:00", -300, "Оплата товаров и услуг MAGNIT"], ["2026-11-04", "10:00", -310, "Оплата товаров и услуг MAGNIT"], ["2026-11-05", "10:00", -320, "Оплата товаров и услуг MAGNIT"], ["2026-11-06", "10:00", -90, "Оплата товаров и услуг KOFE U MOSTA"], ["2026-11-07", "10:00", 50, "Возврат оплаты MAGNIT"]])]);
@@ -336,6 +370,9 @@ eq([describe("Внутрибанковский перевод на +7 900 000-00
   ];
   const after = load(s, [stmt("yandex", [...month("09", 620, 300, 900), ...month("10", 700, 300, 1740), ...month("11", 560, 390, 1290), ["2026-11-21", "10:00", -399, "Оплата СБП QR (YANDEX PLUS)"]], { from: "2026-09-01" })]);
   eq(findChanges(after).map((c) => (c.kind === "price" ? [c.title, c.was, c.now] : c.kind === "monthly" ? [c.title, c.amount, c.day, Boolean(c.about)] : [c.title])), [["Налог", 1290, 28, true], ["Яндекс Плюс", 399, 21, false], ["Музыка", 300, 390]], "налог с разной суммой, новая подписка и подорожавшая. Интернет гуляет как всегда, кофе не подписка");
+  const mine = { ...after, recurring: [{ ...after.recurring![0], amount: 800, updatedAt: NOW + 1 }, { ...after.recurring![1], amount: 350, updatedAt: NOW + 1 }] };
+  eq(findChanges(mine).map((c) => c.title), ["Налог", "Яндекс Плюс"], "платёж поправили после загрузки, не спорим");
+  eq([sameService("Сервер голландский", "VPN Голландия"), sameService("Яндекс Плюс", "Яндекс Музыка"), sameService("Мобильная связь", "Мобильный банк"), sameService("Интернет", "Интернет дома")], [true, false, false, true], "в плане стоит под другим именем, второй раз не предлагаем");
   const tax = { ...after, recurring: [...after.recurring!, rule("tax", "Налог", 1290, { dayOfMonth: 28, startMonth: "2026-12" })] };
   const dec = all(plan(tax, [stmt("yandex", [["2026-12-27", "10:00", -2400, "Оплата товаров и услуг NALOG"]], { from: "2026-12-01", to: "2026-12-31" })]))[0];
   eq(dec.target, { kind: "sub", ruleId: "tax", month: "2026-12" }, "в плане стоит другая сумма, а налог узнан по имени");

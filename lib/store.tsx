@@ -29,6 +29,7 @@ import {
   restoreRecurringIds,
   reconcileAccount,
   accountWithoutReconciliation,
+  withReconcileStart,
 } from "./calc";
 // Денежные селекторы живут в ./calc (без React) — реэкспортируем для потребителей
 export * from "./calc";
@@ -105,7 +106,8 @@ export interface SyncState {
 
 interface StoreContextValue {
   state: AppState;
-  addOperation: (op: Omit<Operation, "id">) => void;
+  // возвращает id записи, чтобы её можно было тут же отменить
+  addOperation: (op: Omit<Operation, "id">) => string;
   updateOperation: (id: string, op: Omit<Operation, "id">) => void;
   // одна и та же правка у нескольких операций, например у всех покупок одного места
   relabelOperations: (ids: string[], patch: Pick<Operation, "type" | "category" | "note">) => void;
@@ -454,6 +456,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [state, hydrated]);
 
+  // Сверке наличных из прошлой версии дописываем начало. После первой синхронизации,
+  // чтобы считать по слитым данным
+  useEffect(() => {
+    if (!hydrated || (syncRef.current.url.trim() && !firstSyncDone)) return;
+    setState(withReconcileStart);
+  }, [hydrated, firstSyncDone, state.accounts]);
+
   // Другая вкладка этого же браузера сохранила свои данные — сливаем их с
   // нашими. Раньше вкладка со старым состоянием затирала операции, добавленные
   // в соседней, и в localStorage, и в хабе.
@@ -578,15 +587,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       op.type === "transfer" &&
       (!op.toAccountId || op.toAccountId === op.accountId);
 
-    const addOperation = (op: Omit<Operation, "id">) => {
-      if (isBrokenTransfer(op)) return;
+    const addOperation = (op: Omit<Operation, "id">): string => {
+      if (isBrokenTransfer(op)) return "";
       const now = Date.now();
+      const id = uid();
       setState((s) => ({
         ...s,
         ...touch({
-          operations: [...s.operations, { ...op, id: uid(), updatedAt: now }],
+          operations: [...s.operations, { ...op, id, updatedAt: now }],
         }),
       }));
+      return id;
     };
 
     const updateOperation = (id: string, op: Omit<Operation, "id">) => {
