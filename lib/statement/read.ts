@@ -3,6 +3,7 @@
 import { Answers, parseAnswers } from "./answers";
 import { isAlfaTable, parseAlfaTable } from "./banks/alfaTable";
 import { decodeOneC, parseOneC } from "./banks/onec";
+import { parseRows } from "./banks/screens";
 import { kindOfFile } from "./file";
 import { parseStatements, Statement, StatementError } from "./parse";
 import { PdfJs, readPdfLines } from "./pdf";
@@ -31,6 +32,7 @@ export async function readFile(data: Uint8Array, options: ReadOptions, depth = 0
   const kind = kindOfFile(data);
   const only = (statements: Statement[]): FileContent => ({ statements, answers: [] });
   if (kind === "answers") return { statements: [], answers: [parseAnswers(data)] };
+  if (kind === "rows") return only([parseRows(data)]);
   if (kind === "1c") return only(parseOneC(decodeOneC(data)));
   if (kind === "pdf") return only(parseStatements(await readPdfLines(await options.pdf(), data, options.onPage)));
   if (kind === "xlsx") {

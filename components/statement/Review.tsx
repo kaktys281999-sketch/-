@@ -130,7 +130,7 @@ function warnings(x: Plan, last: string): string[] {
       ? `Нет выписки ${periodText(g.from, g.to)}. Догрузите её, иначе операции этих дней пропадут`
       : `Нет выписки ${periodText(g.from, g.to)}, а остаток за эти дни изменился на ${rub(g.kop)}. Догрузите её`
   );
-  if (dayDiff(last, to) > LATE_DAYS) {
+  if (dayDiff(last, to) > WARN_DAYS) {
     out.push(`Выписка кончается ${formatDateShort(to)}, у других счетов ${formatDateShort(last)}. Догрузите свежую`);
   }
   if (held) {
@@ -141,6 +141,7 @@ function warnings(x: Plan, last: string): string[] {
   return out;
 }
 const LATE_DAYS = 2;
+const WARN_DAYS = 7; // отстала на пару дней, хватит подписи «сошлось на …»
 
 // ----- Счета и файлы -----
 

@@ -516,6 +516,20 @@ const INSIDE = "Перевод между счетами одного клиен
   const then = plan(alone, [["cc", debt]]);
   eq([then.plans[0].rows.map((r) => r.status), applyBatch(alone, then, NO_CHOICES, NOW + 1000, "B").operations.length], [["new", "matched"], 3], "и если кредитку догрузили потом");
 
+  // «Сплит»: дата одна, знаков и остатков нет, внизу оборот, долг и свободный лимит
+  const slip = (list: string[], out: string, inn: string, owed = "800,00", low = [`Доступный лимит 9 200,00 ₽`, `Задолженность по лимиту ${owed} ₽`]) => parseStatement(linesFromText([[
+    "Исх. № 000000000000001", "Выписка по договору Дата 30.11.2026", ...about("Супер Сплит (ранее «Сплит»)", "КС20260301000000002222"), "Выписка по Договору за период с 01.11.2026 по 30.11.2026",
+    "Описание операции Дата операции Сумма в валюте Сумма в валюте", "операции Договора", ...list,
+    `Всего расходных операций ${out} ₽`, `Всего приходных операций ${inn} ₽`, ...low, "С уважением,",
+  ]]));
+  const LIST = ["Оплата СБП QR ИП ПРОБНИКОВА АННА 03.11.2026 250,00 ₽ 250,00 ₽", "ПЕТРОВНА", "Погашение основного долга по договору 05.11.2026 500,00 ₽ 500,00 ₽", "Возврат по операции KIOSK 06.11.2026 50,00 ₽ 50,00 ₽", "Оплата товаров и услуг SHOP 07.11.2026 10,00 USD 900,00 ₽"];
+  const sl = slip(LIST, "1 150,00", "550,00");
+  eq([...look3(sl), sl.from, sl.to], ["credit_card", "2222", -20000, -80000, 1000000, "2026-11-01", "2026-11-30"], "Сплит: долг на начало посчитан по обороту");
+  eq(sl.rows.map((r) => [r.kop, r.foreign ?? "", r.text]), [[-25000, "", "Оплата СБП QR ИП ПРОБНИКОВА АННА ПЕТРОВНА"], [50000, "", "Погашение основного долга по договору"], [5000, "", "Возврат по операции KIOSK"], [-90000, "10,00 USD", "Оплата товаров и услуг SHOP"]], "Сплит: что приход, а что трата, видно по словам");
+  eq([code(() => slip(LIST, "1 150,00", "500,00")), code(() => slip(LIST.slice(1), "1 150,00", "550,00")), code(() => slip(LIST, "1 150,00", "550,00", "800,00", []))], ["mismatch", "mismatch", "no-totals"], "Сплит: не сошлось с оборотом или нет долга, файл не принят");
+  const both = applyBatch(s, plan(s, [["yandex", card], ["cc", sl]]), NO_CHOICES, NOW, "A");
+  eq([currentBalance(both, "cc"), both.operations.filter((o) => o.type === "transfer").map((o) => [o.accountId, o.toAccountId, o.amount])], [-800, [["yandex", "cc", 500]]], "Сплит: погашение нашло пару на карте");
+
   // накопления догрузили потом: переводы, которые тогда пропустили, теперь видны
   const main = stmt("yandex", [["2026-11-05", "09:31", -500, INSIDE]], { openingKop: 90000, closingKop: 40000 });
   const one = applyBatch(app(), plan(app(), [["yandex", main]]), NO_CHOICES, NOW, "A");
@@ -524,7 +538,49 @@ const INSIDE = "Перевод между счетами одного клиен
   eq([one.operations.length, done.operations.map((o) => [o.type, o.accountId, o.toAccountId]), currentBalance(done, "yandex"), currentBalance(done, "save")], [0, [["transfer", "yandex", "save"]], 400, 1500], "накопления приходят отдельно, остаток карты не сдвигается");
 }
 
+// ----- Операции, переписанные со снимков экрана -----
+async function screens() {
+  type Line = [string, string, string, string?];
+  const file = (rows: Line[], closing: string, more: Record<string, unknown> = {}) => bytes(JSON.stringify({ format: "finance-rows", bank: "tbank", tail: "1234", from: "2026-04-05", to: "2026-04-20", opening: "50.00", closing, rows: rows.map(([date, sum, text, time]) => ({ date, sum, text, ...(time ? { time } : {}) })), ...more }));
+  const read = async (data: Uint8Array) => (await readFile(data, noPdf)).statements[0];
+  const ROWS: Line[] = [
+    ["2026-04-08", "3000.00", "Себе из другого банка, Яндекс"], ["2026-04-09", "-150.00", "Оплата в samokat.test"], ["2026-04-09", "150.00", "Возврат, samokat.test"], ["2026-04-09", "-70.50", "Оплата в samokat.test"],
+    ["2026-04-10", "-1000.00", "Снятие в банкомате Т-Банк"], ["2026-04-11", "700.00", "Борис К."], ["2026-04-12", "-200.00", "Себе в другой банк, Сбербанк"],
+  ];
+  const data = file(ROWS, "2479.50");
+  const st = await read(data);
+  eq([kindOfFile(data), st.bank, st.kind, st.tail, st.openingKop, st.closingKop, st.rows.length], ["rows", "tbank", "card", "1234", 5000, 247950, 7], "файл со снимков читается как выписка");
+  const later2 = (d: Uint8Array) => later(readFile(d, noPdf));
+  eq(await Promise.all([later2(file(ROWS, "2479.51")), later2(file(ROWS.slice(1), "2479.50"))]), ["mismatch", "mismatch"], "не сошлось до копейки, не принят");
+  eq(
+    await Promise.all([later2(bytes('{"format":"finance-rows",')), later2(file(ROWS, "2479.50", { bank: "нет такого" })), later2(file(ROWS, "2479.50", { to: "2026-04-11" })), later2(file(ROWS, "2479.50", { opening: 50 })), later2(file([["2026-04-08", "1.00", " "]], "51.00")), later2(file([], "50.00"))]),
+    ["not-statement", "not-statement", "not-statement", "not-statement", "not-statement", "no-rows"],
+    "битый файл не принят"
+  );
+  eq(["Оплата по ЛС 5000000001 за период 202601", "Платеж по QR ЛС-5000000001-1 Без НДС"].map((x) => [describe(x, -1, { bank: "alfa" }).place, describe(x, -1).label]), [["коммуналка", "Коммуналка"], ["коммуналка", "Коммуналка"]], "номер лицевого счёта в запись не попадает");
+  const of = (text: string, kop: number) => { const d = describe(text, kop, { bank: "tbank" }); return [d.kind, d.toSelf ?? false, d.bank ?? "", d.label]; };
+  eq([of("Себе в другой банк, Сбербанк", -1), of("Себе из другого банка", 1), of("Борис К.", 1), of("Снятие в банкомате Т-Банк", -1), of("Оплата в Борис К.", -1)[0]], [["other", true, "Сбербанк", "Себе"], ["other", true, "", "Себе"], ["person", false, "", "Борис К."], ["cash", false, "", "Наличные"], "shop"], "слова из приложения банка понятны");
+
+  // вместе с выпиской Яндекса: перевод себе это одна запись, залог за самокат не трата
+  const ya = stmt("yandex", [["2026-04-08", "10:00", -3000, "Исходящий перевод СБП, Иван Петрович И., +7 900 000-00-01, Т-Банк"]], { from: "2026-04-01", to: "2026-04-20" });
+  const state = app();
+  const b = plan(state, [["yandex", ya], ["tinkoff", st]]);
+  const after = applyBatch(state, b, NO_CHOICES, NOW, "A");
+  eq([after.operations.filter((o) => o.type === "transfer").map((o) => [o.accountId, o.toAccountId, o.amount]).sort(), currentBalance(after, "tinkoff")], [[["tinkoff", "cash", 1000], ["tinkoff", "sber", 200], ["yandex", "tinkoff", 3000]], 2479.5], "переводы себе и наличные");
+  eq(all(b).filter((r) => r.undone).length, 2, "залог вернули, это не трата");
+
+  // потом пришла настоящая выписка за те же дни, словами банка и со временем
+  const real = stmt("tbank", [
+    ["2026-04-08", "10:00", 3000, "Пополнение. Система быстрых платежей"], ["2026-04-09", "12:00", -150, "Оплата в SAMOKAT Kazan RUS"], ["2026-04-09", "12:40", 150, "Возврат. SAMOKAT Kazan RUS"], ["2026-04-09", "12:41", -70.5, "Оплата в SAMOKAT Kazan RUS"],
+    ["2026-04-10", "15:00", -1000, "Снятие наличных. Т-Банк"], ["2026-04-11", "16:00", 700, "Внутрибанковский перевод с договора 5000009287"], ["2026-04-12", "17:00", -200, "Внешний перевод по номеру телефона +79000000001"], ["2026-04-18", "18:00", -99, "Оплата в KIOSK KAZAN RUS"],
+  ], { from: "2026-04-05", to: "2026-04-30", tail: "1234", openingKop: 5000, closingKop: 238050 });
+  const then = plan(after, [["tinkoff", real]]);
+  eq(then.plans[0].rows.map((r) => r.status), ["known", "known", "known", "known", "known", "known", "known", "new"], "настоящая выписка тех же дней ничего не задвоит");
+  eq(currentBalance(applyBatch(after, then, NO_CHOICES, NOW + 1000, "B"), "tinkoff"), 2380.5, "и остаток дальше по ней");
+}
+
 files()
+  .then(screens)
   .catch((e) => {
     failed++;
     console.error(e);

@@ -458,6 +458,12 @@ function tbank(t: string, kop: number): Described | null {
     return { kind: "other", place: `договор ··${tail}`, label: `Т-Банк, договор ··${tail}` };
   }
   if (/^(?:внешний|внутренний|внутрибанковский)?\s*(?:банковский )?перевод/i.test(t)) return byPhone(t, kop);
+  // слова из приложения на телефоне, так переписаны снимки экрана: «Себе в другой банк,
+  // Сбербанк» и «Борис К.»
+  if ((m = /^себе (?:в другой|из другого) банка?[\s,]*(.*)$/i.exec(t))) {
+    return { kind: "other", place: "себе", label: "Себе", toSelf: true, ...(m[1] ? { bank: m[1] } : {}) };
+  }
+  if (/^\p{Lu}\p{Ll}+ \p{Lu}\.$/u.test(t)) return person(t);
   if ((m = /^пополнение\.? ?(.*)$/i.exec(t))) {
     const d = shop("other", withoutCity(m[1]), "Пополнение");
     return { ...d, label: "Пополнение", ...(m[1] ? { bank: m[1] } : {}) };
@@ -563,6 +569,9 @@ function orgLabel(raw: string): string {
 }
 
 // ----- Общие слова и Яндекс -----
+// Лицевой счёт бывает только у квартиры. Сам номер в записи не нужен
+const LODGING = /^(?:оплата|плат[её]ж) по (?:qr )?лс[-\s№]*\d/i;
+
 function common(t: string, kop: number): Described {
   let m: RegExpExecArray | null;
 
@@ -582,8 +591,8 @@ function common(t: string, kop: number): Described {
     const d = shop("refund", from, "Возврат");
     return { ...d, label: d.label === "Возврат" ? d.label : `Возврат, ${d.label}` };
   }
-  // «Оплата по ЛС 5000… за период 202601», лицевой счёт бывает только у квартиры
-  if (/^оплата по лс \d/i.test(t)) return { kind: "shop", place: "коммуналка", label: "Коммуналка" };
+  // «Оплата по ЛС 5000… за период 202601», «Платеж по QR ЛС-5000…» у Альфы
+  if (LODGING.test(t)) return { kind: "shop", place: "коммуналка", label: "Коммуналка" };
   if ((m = /^(?:входящий|исходящий) перевод (?:по )?сбп[\s,]*(.*)$/i.exec(t))) {
     return person(m[1]) ?? shop("other", m[1], "Перевод СБП");
   }

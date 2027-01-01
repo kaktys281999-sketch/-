@@ -8,6 +8,13 @@
 //   Банк
 //
 // Минус в суммах это тире. Номера операции и категории банк не печатает.
+//
+// У кредитной карты («Сплит») дата одна, а знаков и остатков нет. Внизу оборот, долг и
+// свободный лимит:
+//
+//   Оплата СБП QR Кофейня                14.01.2026   250,00 ₽   250,00 ₽
+//   Погашение основного долга по договору 15.01.2026 1 000,00 ₽ 1 000,00 ₽
+//   Всего расходных операций 250,00 ₽ … Задолженность по лимиту 4 250,00 ₽
 // Строение описано в открытом разборщике
 // github.com/hitmman55/yabank-statement-converter (MIT), код свой.
 import {
@@ -39,12 +46,15 @@ const CARD_ROW = new RegExp(
   `^(.*?) ?(${DATE})(?: в (\\d{2}:\\d{2}))? (${DATE})(?: (\\*{1,4} ?\\d{3,6}))?(?: [${DASH}](?= [+${DASH}\\d]))? (${SUM}) ?(${CUR}) (${SUM}) ?(${CUR})$`
 );
 const DEPOSIT_ROW = new RegExp(`^(.*?) ?(${DATE}) (${SUM}) ?(${CUR})$`);
+const DEBT_ROW = new RegExp(`^(.*?) ?(${DATE}) (${SUM}) ?(${CUR}) (${SUM}) ?(${CUR})$`);
+// Что в таблице без знаков приход. Ошибиться не даст сверка с оборотом банка
+const PAID_BACK = /^(?:погашени|возврат|отмена|пополнени|зачислени|поступлени|к[еэ]шб[еэ]к)/i;
 const TIME_TAIL = /(?:^| )в (\d{2}:\d{2})$/;
 const TIME_CELL = /^в (\d{2}:\d{2})$/;
 const DATE_CELL = new RegExp(`^${DATE}`);
 
 const TABLE_HEAD = /^Описание операции( |$)/;
-const TOTALS_START = /^Исходящий остаток за /;
+const TOTALS_START = /^(?:Исходящий остаток за |Всего расходных операций)/;
 // Строки оформления, а не операции
 const FURNITURE = [
   /^МСК Договора$/,
@@ -134,7 +144,8 @@ export function parseYandex(lines: PdfLine[]): Statement {
     furniture: FURNITURE,
     stop: TOTALS_START,
     start(text, line) {
-      const m = card ? CARD_ROW.exec(text) : DEPOSIT_ROW.exec(text);
+      const debt = card || DEPOSIT_ROW.test(text) ? null : DEBT_ROW.exec(text);
+      const m = debt ?? (card ? CARD_ROW.exec(text) : DEPOSIT_ROW.exec(text));
       if (!m) return null;
       const row: Row = card
         ? {
@@ -146,7 +157,14 @@ export function parseYandex(lines: PdfLine[]): Statement {
             kop: parseKop(m[8]),
             ...(isRouble(m[7]) ? {} : { foreign: `${m[6].trim()} ${m[7]}` }),
           }
-        : { text: m[1].trim(), date: isoDate(m[2]), kop: parseKop(m[3]) };
+        : debt
+          ? {
+              text: m[1].trim(),
+              date: isoDate(m[2]),
+              kop: signed(m[5], m[1]),
+              ...(isRouble(m[4]) ? {} : { foreign: `${m[3].trim()} ${m[4]}` }),
+            }
+          : { text: m[1].trim(), date: isoDate(m[2]), kop: parseKop(m[3]) };
       const x = line.cells[0]?.x ?? 0;
       const dateX = line.cells.find((c) => DATE_CELL.test(c.text))?.x ?? Infinity;
       return { row, x, dateX: dateX <= x ? Infinity : dateX };
@@ -174,7 +192,7 @@ export function parseYandex(lines: PdfLine[]): Statement {
   });
   const rows = open.map((o) => ({ ...o.row, text: joinHyphens(o.row.text) }));
   const printed = parseTotals(flat);
-  const totals = verify(rows, kind === "credit_card" ? asDebt(rows, printed, flat) : printed);
+  const totals = verify(rows, kind !== "credit_card" ? printed : printed ? asDebt(rows, printed, flat) : parseDebt(flat));
   const list = joinLoanParts(rows);
   const limit = kind === "credit_card" ? limitOf(flat) : 0;
   return {
@@ -189,10 +207,28 @@ export function parseYandex(lines: PdfLine[]): Statement {
 }
 
 const CONTRACT = /договор\S*[^№]{0,60}№ ?[A-ZА-Я]{1,3}\d{6,}(\d{4})(?!\d)/i;
-const limitOf = (flat: string) => {
-  const m = new RegExp(`кредитн\\S* лимит\\S*(?: \\S+){0,3}? ?:? (${SUM})`, "i").exec(flat);
-  return m ? Math.abs(parseKop(m[1])) : 0;
+const sumAfter = (flat: string, words: string) => {
+  const m = new RegExp(`${words} ?:? (${SUM})`, "i").exec(flat);
+  return m ? Math.abs(parseKop(m[1])) : null;
 };
+const FREE = "доступный лимит";
+const OWED = "задолженность по лимиту";
+// лимит целиком или свободный вместе с занятым
+const limitOf = (flat: string) => sumAfter(flat, "кредитн\\S* лимит\\S*(?: \\S+){0,3}?") ?? (sumAfter(flat, FREE) ?? 0) + (sumAfter(flat, OWED) ?? 0);
+
+const signed = (raw: string, text: string) => {
+  const kop = parseKop(raw);
+  return new RegExp(`^ *[+${DASH}]`).test(raw) || PAID_BACK.test(text) ? kop : -kop;
+};
+
+// Остатков нет, есть долг на конец и оборот. Долг на начало считаем от них назад
+function parseDebt(flat: string): Totals | null {
+  const period = new RegExp(`за период с (${DATE}) по (${DATE})`, "i").exec(flat);
+  const owed = sumAfter(flat, OWED);
+  const turn = turnover(flat);
+  if (!period || owed === null || !turn) return null;
+  return { from: isoDate(period[1]), to: isoDate(period[2]), openingKop: turn.outKop - turn.inKop - owed, closingKop: -owed, ...turn };
+}
 
 // Остаток кредитки в приложении это долг со знаком минус. Банк может напечатать его
 // тремя способами: так же, долгом без минуса или остатком лимита. Какой это, видно по
@@ -238,15 +274,19 @@ function joinLoanParts(rows: Row[]): Row[] {
 function parseTotals(flat: string): Totals | null {
   const opening = new RegExp(`Входящий остаток на (${DATE}) ?:? (${SUM})`).exec(flat);
   const closing = new RegExp(`Исходящий остаток за (${DATE}) ?:? (${SUM})`).exec(flat);
-  const out = new RegExp(`(?:Всего расходных операций|Итого списаний) ?:? (${SUM})`).exec(flat);
-  const inc = new RegExp(`(?:Всего приходных операций|Итого зачислений) ?:? (${SUM})`).exec(flat);
-  if (!opening || !closing || !out || !inc) return null;
+  const turn = turnover(flat);
+  if (!opening || !closing || !turn) return null;
   return {
     from: isoDate(opening[1]),
     to: isoDate(closing[1]),
     openingKop: parseKop(opening[2]),
     closingKop: parseKop(closing[2]),
-    outKop: Math.abs(parseKop(out[1])),
-    inKop: Math.abs(parseKop(inc[1])),
+    ...turn,
   };
+}
+
+function turnover(flat: string): { outKop: number; inKop: number } | null {
+  const outKop = sumAfter(flat, "(?:Всего расходных операций|Итого списаний)");
+  const inKop = sumAfter(flat, "(?:Всего приходных операций|Итого зачислений)");
+  return outKop === null || inKop === null ? null : { outKop, inKop };
 }

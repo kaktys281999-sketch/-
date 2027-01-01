@@ -3,9 +3,10 @@
 import { StatementError } from "./core";
 import { isAnswers } from "./answers";
 import { isOneC } from "./banks/onec";
+import { isRows } from "./banks/screens";
 import { isZip } from "./zip";
 
-export type FileKind = "pdf" | "1c" | "xlsx" | "zip" | "answers";
+export type FileKind = "pdf" | "1c" | "xlsx" | "zip" | "answers" | "rows";
 
 const NEED = "Для карты нужен PDF или таблица Альфы, для расчётного счёта файл в формате 1С";
 
@@ -18,6 +19,7 @@ const latin = (data: Uint8Array, from: number, to: number) => {
 export function kindOfFile(data: Uint8Array): FileKind {
   if (isOneC(data)) return "1c";
   if (isAnswers(data)) return "answers";
+  if (isRows(data)) return "rows";
   const head = latin(data, 0, 1024);
   if (head.includes("%PDF")) return "pdf";
   // таблица это тот же архив, её выдаёт оглавление в конце файла
