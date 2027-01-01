@@ -130,7 +130,7 @@ export function SpendingLine({
           <>
             <span
               className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-[4px] ring-[var(--fin-card)]"
-              style={{ left: `${endX}%`, top: `${endY}%` }}
+              style={{ left: `clamp(10px, ${endX}%, calc(100% - 10px))`, top: `${endY}%` }}
             />
             {hasPrev && diff !== 0 && (
               <span
@@ -140,7 +140,7 @@ export function SpendingLine({
                   // метка не вылезает из карточки: у левого края встаёт правее точки,
                   // у правого левее, в середине по центру над ней
                   left: `${endX}%`,
-                  transform: `translate(${endX < 25 ? "-14px" : endX > 70 ? "calc(-100% + 14px)" : "-50%"}, calc(-100% - 15px))`,
+                  transform: `translate(${endX < 6 ? "4px" : endX < 25 ? "-14px" : endX > 70 ? "calc(-100% + 14px)" : "-50%"}, calc(-100% - 15px))`,
                 }}
               >
                 {under ? "меньше" : "больше"} на {formatMoney(Math.abs(diff))}

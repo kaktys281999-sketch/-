@@ -1,6 +1,6 @@
 // Что поменялось за время выписки: подписка подорожала, перестала списываться,
 // появился новый ежемесячный платёж. Сами ничего не правим, только предлагаем.
-import { AppState, OpType, RecurringRule } from "../types";
+import { AppState, Operation, OpType, RecurringRule } from "../types";
 import { activeSubscriptions, noteKey, subscriptionOpId } from "../calc";
 import { addDaysISO, monthKeyFromISO, shiftMonth } from "../format";
 import { similarity } from "./places";
@@ -15,6 +15,7 @@ export type Change =
       amount: number;
       day: number;
       months: number;
+      about?: boolean; // сумма каждый месяц своя, показываем обычную
       last: string;
       type: Exclude<OpType, "transfer">;
       category: string;
@@ -57,11 +58,10 @@ export function findChanges(state: AppState): Change[] {
     const title = rule.title || rule.note || rule.category;
     const paid = live.filter((o) => o.recurringId === rule.id).sort((a, b) => (a.date < b.date ? -1 : 1));
     const last = paid[paid.length - 1];
-    // цена в рублях у зарубежных сервисов гуляет с курсом, мелочь не считаем
     if (last && last.date >= addDaysISO(until, -62)) {
-      const diff = Math.abs(last.amount - rule.amount);
-      if (diff > Math.max(1, rule.amount * 0.03)) {
-        out.push({ kind: "price", key: `price-${rule.id}`, ruleId: rule.id, title, was: rule.amount, now: last.amount, date: last.date });
+      const usual = usualPrice(rule, paid, live);
+      if (usual !== null) {
+        out.push({ kind: "price", key: `price-${rule.id}-${usual}`, ruleId: rule.id, title, was: rule.amount, now: usual, date: last.date });
       }
       continue;
     }
@@ -82,11 +82,45 @@ export function findChanges(state: AppState): Change[] {
     }
   }
 
-  // Новый ежемесячный платёж: одно место, раз в месяц, близкий день и сумма
-  const rules = (state.recurring ?? []).filter((r) => !r.deleted);
-  const groups = new Map<string, typeof live>();
+  out.push(...newMonthly(state, live, until));
+  const weight = (c: Change) => (c.kind === "price" ? Math.abs(c.now - c.was) : c.amount);
+  return out.sort((a, b) => weight(b) - weight(a));
+}
+
+// Цена подписки, если в плане стоит уже не та. Раньше списывали ровно столько, сколько в
+// плане, а теперь иначе, значит, подорожала. Суммы и так гуляли (связь, хостинг), тогда
+// сравниваем с обычным месяцем и мелочь не считаем
+function usualPrice(rule: RecurringRule, paid: Operation[], live: Operation[]): number | null {
+  const last = paid[paid.length - 1];
+  const same = (o: Operation) => Math.abs(o.amount - rule.amount) <= Math.max(1, rule.amount * 0.03);
+  if (same(last)) return null;
+  if (paid.slice(-5, -1).every(same)) return last.amount;
+  const name = noteKey(rule.title || rule.note || "");
+  const perMonth = new Map<string, number>();
   for (const o of live) {
-    if (o.recurringId || o.date < addDaysISO(until, -125)) continue;
+    if (o.recurringId !== rule.id && !(name && noteKey(o.note ?? "") === name && o.type === rule.type)) continue;
+    const month = monthKeyFromISO(o.date);
+    perMonth.set(month, (perMonth.get(month) ?? 0) + o.amount);
+  }
+  const usual = Math.round(median([...perMonth].sort(([a], [b]) => (a < b ? -1 : 1)).slice(-3).map(([, sum]) => sum)));
+  return Math.abs(usual - rule.amount) > Math.max(100, rule.amount * 0.15) ? usual : null;
+}
+
+// ----- Новый ежемесячный платёж -----
+
+const DAYS_BACK = 125;
+// За это платят каждый месяц, даже если сумма и день разные
+const SERVICE = new Set(["Мобильный / подписки", "Selectel / хостинг", "Claude / GPT / нейросети"]);
+const BILL = /налог|жк[ху]|коммунал|квартплат|интернет|домофон|страховк|аренд|абонемент/;
+// Подписка по своей природе, второго месяца можно не ждать
+const MEMBER = /плюс|plus|prime|прайм|премиум|premium/;
+
+function newMonthly(state: AppState, live: Operation[], until: string): Change[] {
+  const out: Change[] = [];
+  const rules = (state.recurring ?? []).filter((r) => !r.deleted);
+  const groups = new Map<string, Operation[]>();
+  for (const o of live) {
+    if (o.recurringId || o.date < addDaysISO(until, -DAYS_BACK)) continue;
     if (o.type !== "expense_personal" && o.type !== "expense_work") continue;
     const note = noteKey(o.note ?? "");
     if (note.length < 2) continue;
@@ -96,36 +130,48 @@ export function findChanges(state: AppState): Change[] {
     else groups.set(key, [o]);
   }
   for (const [key, list] of groups) {
-    const months = new Set(list.map((o) => monthKeyFromISO(o.date)));
-    if (months.size < 2 || list.length !== months.size) continue;
     list.sort((a, b) => (a.date < b.date ? -1 : 1));
     const last = list[list.length - 1];
-    if (last.date < addDaysISO(until, -40)) continue;
-    // месяцы подряд
-    const run = [...months].sort();
-    if (run.some((m, i) => i > 0 && shiftMonth(run[i - 1], 1) !== m)) continue;
-    const amount = median(list.map((o) => o.amount));
-    const spread = Math.max(...list.map((o) => Math.abs(o.amount - amount)));
-    if (amount < 50 || spread > (list.length >= 3 ? amount * 0.1 : Math.max(1, amount * 0.01))) continue;
-    // день около одного числа, 31 и 1 соседние
-    const days = list.map((o) => Number(o.date.slice(8)));
-    const day = median(days);
-    if (days.some((d) => Math.min(Math.abs(d - day), 31 - Math.abs(d - day)) > 5)) continue;
+    if (last.date < addDaysISO(until, -45)) continue;
     const title = last.note.trim();
-    if (rules.some((r) => similarity(title, r.title || r.note || "") >= 0.8)) continue;
+    const note = noteKey(title);
+    if (rules.some((r) => Math.max(similarity(title, r.title || r.note || ""), similarity(r.title || r.note || "", title)) >= 0.8)) continue;
+    const perMonth = new Map<string, number>();
+    for (const o of list) perMonth.set(monthKeyFromISO(o.date), (perMonth.get(monthKeyFromISO(o.date)) ?? 0) + o.amount);
+    const sums = [...perMonth.values()];
+    const service = SERVICE.has(last.category) || BILL.test(note);
+    if (!(service && (sums.length >= 2 || (MEMBER.test(note) && SERVICE.has(last.category)))) && !steady(list, [...perMonth.keys()])) continue;
+    const amount = service ? Math.round(median(sums)) : last.amount;
+    if (amount < 50) continue;
+    const days = list.map((o) => Number(o.date.slice(8)));
     out.push({
       kind: "monthly",
       key: `monthly-${key}`,
       title,
-      amount: last.amount,
-      day,
-      months: months.size,
+      amount,
+      // налог на профессиональный доход платят до 28 числа
+      day: /^налог/.test(note) ? 28 : median(days),
+      months: perMonth.size,
+      ...(sums.some((x) => Math.abs(x - amount) > amount * 0.1) ? { about: true } : {}),
       last: last.date,
       type: last.type as Exclude<OpType, "transfer">,
       category: last.category,
       accountId: last.accountId,
     });
   }
-  const weight = (c: Change) => (c.kind === "price" ? Math.abs(c.now - c.was) : c.amount);
-  return out.sort((a, b) => weight(b) - weight(a));
+  return out;
+}
+
+// Одно место, раз в месяц, месяцы подряд, близкий день и сумма
+function steady(list: Operation[], months: string[]): boolean {
+  if (months.length < 2 || list.length !== months.length) return false;
+  const run = [...months].sort();
+  if (run.some((m, i) => i > 0 && shiftMonth(run[i - 1], 1) !== m)) return false;
+  const amount = median(list.map((o) => o.amount));
+  const spread = Math.max(...list.map((o) => Math.abs(o.amount - amount)));
+  if (amount < 50 || spread > (list.length >= 3 ? amount * 0.1 : Math.max(1, amount * 0.01))) return false;
+  // день около одного числа, 31 и 1 соседние
+  const days = list.map((o) => Number(o.date.slice(8)));
+  const day = median(days);
+  return !days.some((d) => Math.min(Math.abs(d - day), 31 - Math.abs(d - day)) > 5);
 }

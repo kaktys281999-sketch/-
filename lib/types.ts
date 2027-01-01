@@ -1,3 +1,6 @@
+import type { MoveKind } from "./statement/places";
+import type { Target } from "./statement/plan";
+
 // Группы операций (типы)
 export type OpType =
   | "income"
@@ -202,8 +205,21 @@ export interface BankRow {
   // какой была запись прошлой загрузки до того, как вторая выписка показала,
   // что это перевод между своими счетами. Нужно для отмены
   prev?: Pick<Operation, "type" | "category" | "note" | "accountId" | "toAccountId">;
+  // приложение не поняло, что это, и спрашивает владельца. Пока ответа нет, записи
+  // нет и в итоги операция не входит (lib/statement/questions.ts)
+  ask?: BankAsk;
+  // владелец ответил или подтвердил, что записано верно. Больше не спрашиваем
+  ok?: boolean;
   at: number; // момент изменения (мс), при слиянии побеждает позднее
   off?: boolean; // загрузку отменили, связь не действует
+}
+
+// Непонятная строка выписки: что показать в вопросе
+export interface BankAsk {
+  acc: string; // счёт, по выписке которого строка
+  label: string;
+  kind: MoveKind;
+  guess?: Target; // что предлагает приложение
 }
 
 // Загруженная выписка: для истории, напоминания и отмены
@@ -216,6 +232,7 @@ export interface BankImport {
   added: number; // добавлено записей
   matched: number; // узнано уже внесённых
   skipped: number; // решено не учитывать
+  asked?: number; // осталось непонятным и ждёт ответа
   closing: number | null; // исходящий остаток банка, Т-Банк его не печатает
   batch?: string; // несколько файлов, загруженных вместе, отменяются вместе
   bank?: string; // чей документ: yandex, sber, tbank, alfa

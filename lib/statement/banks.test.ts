@@ -327,7 +327,12 @@ const plan = (s: AppState, list: Statement[], apart?: Set<string>): Batch => {
     return { statement, account: s.accounts.find((a) => a.id === id)! };
   }), apart);
 };
-const load = (s: AppState, list: Statement[], choices: Choices = NO_CHOICES, id = "B", now = NOW) => applyBatch(s, plan(s, list), choices, now, id);
+// Владелец согласился со всем, что предложено в вопросах
+const agreed = (b: Batch): Choices => ({ ...NO_CHOICES, groups: Object.fromEntries(b.asks.map((a) => [a.key, a.target])) });
+const load = (s: AppState, list: Statement[], choices: Choices | typeof agreed = NO_CHOICES, id = "B", now = NOW) => {
+  const b = plan(s, list);
+  return applyBatch(s, b, typeof choices === "function" ? choices(b) : choices, now, id);
+};
 const live = (s: AppState) => s.operations.filter((o) => !o.deleted);
 const all = (b: Batch) => b.plans.flatMap((p) => p.rows);
 const find = (b: Batch, t: string): PlanRow => all(b).find((r) => r.row.text.includes(t))!;
@@ -416,11 +421,11 @@ const ALFA_IN = "Перевод через Систему быстрых пла�
   eq([orders.length, wrong], [24, []], "по одному в любом из 24 порядков то же самое, и отмена по одной возвращает к началу");
 }
 
-// Т-Банк загрузили первым, перевод лёг в траты. Яндекс показал, что это перевод
+// Т-Банк загрузили первым, владелец назвал перевод тратой. Яндекс показал, что это перевод
 {
   const tb = stmt("tbank", [["2026-11-18", "14:41", -1200, PHONE_OUT]]);
   const ya = stmt("yandex", [["2026-11-18", "14:42", 1200, ME_IN("Т-Банк")]]);
-  const first = load(app(), [tb], NO_CHOICES, "S1");
+  const first = load(app(), [tb], agreed, "S1");
   eq(live(first).map((o) => [o.type, o.accountId]), [["expense_personal", "tinkoff"]], "пока это трата");
   const second = load(first, [ya], NO_CHOICES, "S2", NOW + 1000);
   eq(live(second).map((o) => [o.type, o.accountId, o.toAccountId]), [["transfer", "tinkoff", "yandex"]], "вторая выписка превратила её в перевод, новой записи нет");
@@ -479,7 +484,7 @@ const ALFA_IN = "Перевод через Систему быстрых пла�
   const b = plan(s, [st]);
   eq([find(b, "для К. Борис").target, find(b, "от К. Борис").target, find(b, "для К. Борис").sure], [{ kind: "debt", act: "lend", person: "Боря" }, { kind: "debt", act: "back", person: "Боря" }, false], "Борис из банка это Боря из долгов, но переспросим");
   const mama: Target = { kind: "debt", act: "repay", person: "Мама" };
-  const after = applyBatch(s, b, { ...NO_CHOICES, groups: { [find(b, "Мария").group]: mama } }, NOW, "B");
+  const after = applyBatch(s, b, { ...agreed(b), groups: { ...agreed(b).groups, [find(b, "Мария").group]: mama } }, NOW, "B");
   const show = (x: AppState) => (x.debts ?? []).filter((d) => !d.deleted).map((d) => [d.person, d.direction, d.amount, d.payments.reduce((m, p) => m + p.amount, 0)]);
   eq(show(after), [["Мама", "i_owe", 11000, 11000], ["Мама", "i_owe", 10000, 1500], ["Боря", "owed_to_me", 1000, 1000], ["Боря", "owed_to_me", 1000, 1000], ["Боря", "owed_to_me", 3000, 3000]], "новый долг погашен возвратом, платёж маме закрыл старый долг и часть второго");
   eq([live(after).length, currentBalance(after, "sber")], [0, 37500], "долги не траты, остаток как в банке");
@@ -538,7 +543,7 @@ const ALFA_IN = "Перевод через Систему быстрых пла�
     50000,
     ["2026-10-01", "2026-11-30"]
   );
-  const after = load(s, [st]);
+  const after = load(s, [st], agreed);
   eq(
     findChanges(after).map((c) => (c.kind === "price" ? [c.title, c.was, c.now] : c.kind === "gone" ? [c.title, "нет с", c.last] : [c.title, "новый", c.amount, c.day])),
     [["Trenazher", "новый", 890, 14], ["Облако", "нет с", "2026-09-07"], ["Музыка", 300, 390]],
@@ -570,7 +575,7 @@ const ALFA_IN = "Перевод через Систему быстрых пла�
 
 // ----- Синхронизация новых полей -----
 {
-  const first = load(app(), [stmt("tbank", [["2026-11-18", "14:41", -1200, PHONE_OUT]])], NO_CHOICES, "S1");
+  const first = load(app(), [stmt("tbank", [["2026-11-18", "14:41", -1200, PHONE_OUT]])], agreed, "S1");
   const second = load(first, [stmt("yandex", [["2026-11-18", "14:42", 1200, ME_IN("Т-Банк")]])], NO_CHOICES, "S2", NOW + 1);
   const trip = fromPayload(JSON.parse(JSON.stringify(toPayload(second))));
   eq([trip.bankRows, trip.bankImports], [second.bankRows, JSON.parse(JSON.stringify(second.bankImports))], "прежний вид записи и банк доехали до хаба");

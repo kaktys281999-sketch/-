@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx lib/calc.test.ts && tsx lib/sync.test.ts && tsx lib/statement/statement.test.ts && tsx lib/statement/banks.test.ts && tsx lib/statement/business.test.ts && tsx lib/statement/files.test.ts"
+    "test": "tsx lib/calc.test.ts && tsx lib/sync.test.ts && tsx lib/statement/statement.test.ts && tsx lib/statement/banks.test.ts && tsx lib/statement/business.test.ts && tsx lib/statement/files.test.ts && tsx lib/statement/questions.test.ts"
   },
   "dependencies": {
     "next": "15.5.31",

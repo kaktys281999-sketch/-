@@ -12,6 +12,7 @@ import { Credits } from "@/components/Credits";
 import { Subscriptions } from "@/components/Subscriptions";
 import { Settings } from "@/components/Settings";
 import { StatementSheet } from "@/components/Statement";
+import { QuestionsSheet } from "@/components/Questions";
 import { SyncBadge } from "@/components/SyncBadge";
 
 // Навигация сверху (решение Тимура 04.10.2026, «навигацию тоже как у Copilot»): разделы
@@ -24,7 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "operations", label: "Операции" },
   { id: "debts", label: "Долги" },
   { id: "credits", label: "Кредиты" },
-  { id: "subscriptions", label: "Подписки" },
+  { id: "subscriptions", label: "Каждый месяц" },
   { id: "settings", label: "Настройки" },
 ];
 
@@ -44,7 +45,13 @@ export default function Home() {
   // Окно загрузки выписки банка
   const [statementOpen, setStatementOpen] = useState(false);
   const openStatement = () => setStatementOpen(true);
-  const sheetOpen = addOpen || statementOpen;
+  // Вопросы про операции, которые приложение не поняло
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const openQuestions = () => {
+    setStatementOpen(false);
+    setQuestionsOpen(true);
+  };
+  const sheetOpen = addOpen || statementOpen || questionsOpen;
   const tabsRef = useRef<HTMLElement>(null);
 
   function openAdd(prefill?: Partial<Omit<Operation, "id">>) {
@@ -151,11 +158,12 @@ export default function Home() {
               onTransferFrom={openTransferFrom}
               onOpenSettings={() => setTab("settings")}
               onOpenStatement={openStatement}
+              onOpenQuestions={openQuestions}
             />
           )}
           {tab === "operations" && (
             <div className="md:mx-auto md:max-w-4xl">
-              <Operations month={month} search={opsSearch} onOpenStatement={openStatement} />
+              <Operations month={month} search={opsSearch} onOpenStatement={openStatement} onOpenQuestions={openQuestions} />
             </div>
           )}
           {tab === "debts" && (
@@ -170,7 +178,7 @@ export default function Home() {
           )}
           {tab === "subscriptions" && (
             <div className="md:mx-auto md:max-w-2xl">
-              <Subscriptions />
+              <Subscriptions onOpenCredits={() => setTab("credits")} />
             </div>
           )}
           {tab === "settings" && (
@@ -201,12 +209,15 @@ export default function Home() {
             setMonth(m);
             setTab("operations");
           }}
+          onOpenQuestions={openQuestions}
           onOpenSettings={() => {
             setStatementOpen(false);
             setTab("settings");
           }}
         />
       )}
+
+      {questionsOpen && <QuestionsSheet onClose={() => setQuestionsOpen(false)} />}
 
       {addOpen && (
         <div className="fixed inset-0 z-40 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Новая операция">

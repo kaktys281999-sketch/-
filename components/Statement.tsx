@@ -25,9 +25,11 @@ const START: Progress = { file: 0, files: 0, name: "", page: 0, total: 0 };
 export function StatementSheet({
   onClose,
   onShowOperations,
+  onOpenQuestions,
   onOpenSettings,
 }: {
   onClose: () => void;
+  onOpenQuestions: () => void;
   onShowOperations: (month: string) => void;
   onOpenSettings: () => void;
 }) {
@@ -179,6 +181,7 @@ export function StatementSheet({
                 setErrors([]);
                 setStep("pick");
               }}
+              onQuestions={onOpenQuestions}
               onShow={() => onShowOperations(monthKeyFromISO(result.batch.plans.map((p) => p.statement.to).sort().slice(-1)[0]))}
               onOpenSettings={onOpenSettings}
             />

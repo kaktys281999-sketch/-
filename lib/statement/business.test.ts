@@ -8,7 +8,7 @@ import { kindOfFile } from "./file";
 import { parseStatement } from "./parse";
 import { describe, describeRow, fullPerson } from "./places";
 import { accountFor, newAccountName } from "./owner";
-import { Batch, buildBatch, NO_CHOICES, summarize } from "./plan";
+import { Batch, buildBatch, Choices, NO_CHOICES, summarize } from "./plan";
 import { applyBatch, undoImport } from "./apply";
 
 let passed = 0;
@@ -261,7 +261,12 @@ function plan(s: AppState, list: Statement[]): Batch {
     return { statement, account: s.accounts.find((a) => a.id === id)! };
   }));
 }
-const load = (s: AppState, list: Statement[], id = "B", now = NOW) => applyBatch(s, plan(s, list), NO_CHOICES, now, id);
+// Владелец согласился со всем, что предложено в вопросах
+const agreed = (b: Batch): Choices => ({ ...NO_CHOICES, groups: Object.fromEntries(b.asks.map((a) => [a.key, a.target])) });
+const load = (s: AppState, list: Statement[], id = "B", now = NOW) => {
+  const b = plan(s, list);
+  return applyBatch(s, b, agreed(b), now, id);
+};
 const live = (s: AppState) => s.operations.filter((o) => !o.deleted);
 const total = (s: AppState, type: string) => live(s).filter((o) => o.type.startsWith(type)).reduce((sum, o) => Math.round((sum + o.amount) * 100) / 100, 0);
 const picture = (s: AppState) => ({
@@ -280,10 +285,11 @@ const picture = (s: AppState) => ({
   eq([accountFor(none, biz), newAccountName(none, biz), accountFor({ ...s, accounts: s.accounts.filter((a) => a.id !== "alfa") }, alfa)], [null, "Альфа-Банк, расчётный", null], "нет такого счёта, заведём новый, в чужой не положим");
 
   const b = plan(s, [biz, alfa]);
-  eq([summarize(b, NO_CHOICES).pairs, summarize(b, NO_CHOICES).incomeKop, b.asks.map((a) => [a.label, a.target.kind === "op" ? `${a.target.category}, ${a.target.note}` : a.target.kind])], [1, 3200050, [["Ромашка", "Проектные выплаты, Ромашка"], ["Зоя П.", "Проектные выплаты, Зоя"]]], "доход это только заказчики, перевод себе сложился");
-  const together = picture(applyBatch(s, b, NO_CHOICES, NOW, "B"));
+  eq([summarize(b, NO_CHOICES).incomeKop, summarize(b, NO_CHOICES).asking], [0, 2], "пока не ответили, заказчик это ещё вопрос, а не доход");
+  eq([summarize(b, agreed(b)).pairs, summarize(b, agreed(b)).incomeKop, b.asks.map((a) => [a.label, a.target.kind === "op" ? `${a.target.category}, ${a.target.note}` : a.target.kind])], [1, 3200050, [["Ромашка", "Проектные выплаты, Ромашка"], ["Зоя П.", "Проектные выплаты, Зоя"]]], "доход это только заказчики, перевод себе сложился");
+  const together = picture(applyBatch(s, b, agreed(b), NOW, "B"));
   eq(together, { доход: 32000.5, траты: 549, переводы: ["2026-11-06 alfa-business>alfa 20000"], остатки: [1000, 1000, 16951.5, 20500] }, "деньги не задвоились, остатки как в банке");
-  eq(picture(undoImport(applyBatch(s, b, NO_CHOICES, NOW, "B"), "B", NOW + 1)), picture(s), "отмена возвращает к началу");
+  eq(picture(undoImport(applyBatch(s, b, agreed(b), NOW, "B"), "B", NOW + 1)), picture(s), "отмена возвращает к началу");
 
   // по одному файлу в любом порядке
   for (const order of [[biz, alfa], [alfa, biz]]) {
@@ -310,7 +316,7 @@ const picture = (s: AppState) => ({
   // Заказчик заплатил столько же, сколько ушло с карты без имени в тот же день
   const tb = card("tbank", [["2026-11-05", -25000, "Внешний перевод по номеру телефона +79000000009", "12:00"]]);
   const b = plan(app(), [tb, one(file())]);
-  eq([summarize(b, NO_CHOICES).pairs, summarize(b, NO_CHOICES).incomeKop], [0, 3200050], "платёж заказчика не принят за перевод себе");
+  eq([summarize(b, agreed(b)).pairs, summarize(b, agreed(b)).incomeKop], [0, 3200050], "платёж заказчика не принят за перевод себе");
 }
 {
   // ИП на карте другого банка: я сам или заказчик

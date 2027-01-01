@@ -11,7 +11,7 @@ import { itemsToLines, PdfJs, readPdfLines } from "./pdf";
 import { describe, placeKey, similarity } from "./places";
 import { assign, matchRows, movesOf } from "./match";
 import { buildOutlook, dailySpend, outlookStale } from "../outlook";
-import { buildPlan, isOwner, NO_CHOICES, summarize } from "./plan";
+import { buildPlan, Choices, isOwner, NO_CHOICES, Plan, summarize } from "./plan";
 import { accountedUntil, applyPlan, lastImport, undoImport } from "./apply";
 
 let passed = 0;
@@ -33,6 +33,9 @@ function code(f: () => unknown): string {
     return e instanceof StatementError ? e.code : String(e);
   }
 }
+
+// Владелец согласился со всем, что предложено в вопросах
+const agreed = (p: Plan): Choices => ({ ...NO_CHOICES, groups: Object.fromEntries(p.asks.map((a) => [a.key, a.target])) });
 
 // ----- Образец по карте, как его печатает банк -----
 const HEAD = [
@@ -355,7 +358,8 @@ function story(): { state: AppState; st: Statement } {
   const { state, st } = story();
   const plan = buildPlan(state, st, "yandex");
   const s = summarize(plan, NO_CHOICES);
-  eq([s.matched, s.old, s.adding], [31, 1, 7], "узнано, не внесено тогда, новое");
+  eq([s.matched, s.old, s.adding, s.asking], [31, 1, 5, 2], "узнано, не внесено тогда, новое и непонятное");
+  eq([summarize(plan, agreed(plan)).adding, summarize(plan, agreed(plan)).asking], [7, 0], "с ответами добавится всё");
   eq(plan.manualUntil, "2026-09-20", "до какого дня учёт вели руками");
   const by = (text: string) => plan.rows.find((r) => r.row.text.includes(text) && r.status === "new")!;
   eq(by("KAFE U PARKA").target, { kind: "op", type: "expense_personal", category: "Рестораны и кафе", note: "Утренний кофе" }, "категория и заметка выучены по прошлым записям");
@@ -367,7 +371,9 @@ function story(): { state: AppState; st: Statement } {
   eq(plan.asks[0].target, { kind: "op", type: "income", category: "Прочий доход", note: "Пётр" }, "приход подписан одним именем, по нему пульт узнаёт заказчика");
 
   const before = JSON.stringify(state);
-  const after = applyPlan(state, plan, NO_CHOICES, 5000, "imp1");
+  const silent = applyPlan(state, plan, NO_CHOICES, 5000, "imp1");
+  eq([silent.operations.length - state.operations.length, silent.bankImports![0].asked, currentBalance(silent, "yandex")], [4, 2, st.closingKop! / 100], "непонятное не записано, а остаток всё равно как в банке");
+  const after = applyPlan(state, plan, agreed(plan), 5000, "imp1");
   eq(JSON.stringify(state), before, "исходные данные не тронуты");
   eq(currentBalance(after, "yandex"), st.closingKop! / 100, "остаток как в банке");
   eq(state.operations.every((o) => JSON.stringify(o) === JSON.stringify(after.operations.find((x) => x.id === o.id))), true, "записи владельца не изменились");
@@ -386,7 +392,7 @@ function story(): { state: AppState; st: Statement } {
     50000
   );
   const next = buildPlan(after, longer, "yandex");
-  eq([summarize(next, NO_CHOICES).adding, summarize(next, NO_CHOICES).old], [2, 1], "из длинной выписки добавятся только новые строки");
+  eq([summarize(next, agreed(next)).adding, summarize(next, agreed(next)).old], [2, 1], "из длинной выписки добавятся только новые строки");
   eq(next.asks.map((a) => a.label), ["Анна Т."], "магазин второй раз не спрашиваем, человека с одной операцией переспросим");
   const after2 = applyPlan(after, next, NO_CHOICES, 6000, "imp2");
   eq(currentBalance(after2, "yandex"), longer.closingKop! / 100, "остаток по новой выписке");
@@ -397,12 +403,12 @@ function story(): { state: AppState; st: Statement } {
   eq(back.operations.filter((o) => !o.deleted).map((o) => o.id), state.operations.map((o) => o.id), "отмена убрала добавленное и только его");
   eq(back.credits[0].payments, [], "отмена убрала платёж из кредита");
   eq(lastImport(back), undefined, "отменённая загрузка не считается");
-  const redo = applyPlan(back, buildPlan(back, st, "yandex"), NO_CHOICES, 8000, "imp3");
+  const redo = applyPlan(back, buildPlan(back, st, "yandex"), agreed(plan), 8000, "imp3");
   eq([redo.operations.filter((o) => !o.deleted).length, currentBalance(redo, "yandex")], [after.operations.length, st.closingKop! / 100], "после отмены можно загрузить заново");
 
   // ответы владельца
   const anna = plan.asks.find((a) => a.label === "Анна Т.")!;
-  const answered = applyPlan(state, plan, { groups: { [anna.key]: { kind: "op", type: "credit_loan", category: "Дал в долг", note: "Анна" } }, rows: {}, includeOld: true }, 5000, "imp1");
+  const answered = applyPlan(state, plan, { groups: { ...agreed(plan).groups, [anna.key]: { kind: "op", type: "credit_loan", category: "Дал в долг", note: "Анна" } }, rows: {}, includeOld: true }, 5000, "imp1");
   eq(answered.operations.find((o) => o.note === "Анна")?.category, "Дал в долг", "ответ владельца сильнее предложения");
   eq(answered.operations.length, after.operations.length + 1, "пропущенное раньше добавляется по галочке");
   eq(currentBalance(answered, "yandex"), st.closingKop! / 100, "остаток от ответов не зависит");

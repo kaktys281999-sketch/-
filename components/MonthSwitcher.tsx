@@ -31,7 +31,7 @@ export function MonthSwitcher({
         title={isCurrent ? undefined : "К текущему месяцу"}
       >
         {monthLabel(value)}
-        {!isCurrent && <span className="slovo ml-3 font-sans text-[14px] tracking-normal">к сегодня</span>}
+        {!isCurrent && <span className="slovo ml-3 whitespace-nowrap font-sans text-[14px] tracking-normal">к сегодня</span>}
       </button>
       <button
         type="button"

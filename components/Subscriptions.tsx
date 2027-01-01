@@ -4,12 +4,9 @@ import { useMemo, useState } from "react";
 import {
   useStore,
   subscriptionStatuses,
-  subscriptionsMonthlyTotal,
-  subscriptionSpent,
-  suggestSubscriptions,
   subscriptionRules,
   isSubscriptionPaid,
-  type SubSuggestion,
+  paymentCalendar,
 } from "@/lib/store";
 import { OpType, RecurringRule } from "@/lib/types";
 import { TYPES, getTypeDef } from "@/lib/categories";
@@ -19,9 +16,13 @@ import {
   monthKey,
   monthKeyFromISO,
   monthLabel,
+  plural,
   shiftMonth,
   todayISO,
 } from "@/lib/format";
+import { MonthlyPayment, monthlyPayments, usualSpending, UsualSpend } from "@/lib/monthly";
+import { categoryShort } from "@/lib/categoryStyle";
+import { Changes } from "./Changes";
 import { Card, NumberInput } from "./ui";
 import { RecurringSettings } from "./RecurringSettings";
 
@@ -42,9 +43,11 @@ type SubItem = {
   upcoming: boolean;
 };
 
-export function Subscriptions() {
+// Вкладка «Каждый месяц»: всё, что придётся заплатить, и сколько обычно уходит на
+// остальное. Раньше это были «Подписки», а кредиты и аренду приходилось держать в голове
+export function Subscriptions({ onOpenCredits }: { onOpenCredits?: () => void }) {
   const { state } = useStore();
-  const [adding, setAdding] = useState<Partial<SubSuggestion> | null>(null);
+  const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [mode, setMode] = useState<"subscriptions" | "recurring">(
     "subscriptions"
@@ -57,9 +60,6 @@ export function Subscriptions() {
     () => subscriptionStatuses(state, month, today),
     [state, month, today]
   );
-  const monthly = subscriptionsMonthlyTotal(state);
-  const spent = subscriptionSpent(state, month);
-  const suggestions = useMemo(() => suggestSubscriptions(state), [state]);
 
   // Открыть можно любую подписку, в т.ч. выключенную (чтобы снова включить)
   const openRule = openId
@@ -70,7 +70,7 @@ export function Subscriptions() {
     state.accounts.find((a) => a.id === id)?.name ?? "без счёта";
 
   if (adding) {
-    return <SubForm preset={adding} onClose={() => setAdding(null)} />;
+    return <SubForm onClose={() => setAdding(false)} />;
   }
   if (openRule) {
     return <SubDetail rule={openRule} onClose={() => setOpenId(null)} />;
@@ -101,39 +101,24 @@ export function Subscriptions() {
 
   return (
     <div className="space-y-4">
-      {/* Переключатель: подписки / регулярные (авто) */}
-      <div className="grid grid-cols-2 gap-2">
-        {(
-          [
-            ["subscriptions", "Подписки"],
-            ["recurring", "Регулярные"],
-          ] as const
-        ).map(([m, label]) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className={`min-h-[40px] text-[14px] font-medium ${
-              mode === m ? "k on chip" : "k chip"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {mode === "recurring" && (
+        <button type="button" onClick={() => setMode("subscriptions")} className="slovo text-[15px]">
+          ‹ Назад
+        </button>
+      )}
 
       {mode === "recurring" ? (
         <RecurringSettings fieldCls={fieldCls} />
       ) : (
         <SubsContent
           items={sorted}
-          monthly={monthly}
-          spent={spent}
-          suggestions={suggestions}
+          month={month}
+          today={today}
           accountName={accountName}
-          onAdd={(preset) => setAdding(preset)}
+          onAdd={() => setAdding(true)}
           onOpen={(id) => setOpenId(id)}
-          onPay={(id) => setOpenId(id)}
+          onOpenCredits={onOpenCredits}
+          onAuto={() => setMode("recurring")}
         />
       )}
     </div>
@@ -142,145 +127,159 @@ export function Subscriptions() {
 
 function SubsContent({
   items,
-  monthly,
-  spent,
-  suggestions,
+  month,
+  today,
   accountName,
   onAdd,
   onOpen,
-  onPay,
+  onOpenCredits,
+  onAuto,
 }: {
   items: SubItem[];
-  monthly: number;
-  spent: number;
-  suggestions: SubSuggestion[];
+  month: string;
+  today: string;
   accountName: (id: string) => string;
-  onAdd: (preset: Partial<SubSuggestion>) => void;
+  onAdd: () => void;
   onOpen: (id: string) => void;
-  onPay: (id: string) => void;
+  onOpenCredits?: () => void;
+  onAuto: () => void;
 }) {
+  const { state } = useStore();
+  const payments = useMemo(() => monthlyPayments(state, month), [state, month]);
+  const usual = useMemo(() => usualSpending(state, month), [state, month]);
+  const sum = (list: { amount: number }[]) => list.reduce((s, x) => s + x.amount, 0);
+  const credits = payments.filter((p) => p.kind === "credit");
+  const total = sum(payments);
+  // неоплаченное сверху, дальше по дням месяца
+  const rows = [
+    ...items.map((s) => ({ key: s.rule.id, day: s.rule.dayOfMonth, rank: !s.active ? 2 : s.paid ? 1 : 0, sub: s, credit: undefined })),
+    ...credits.map((c) => ({ key: c.key, day: c.day, rank: c.paid ? 1 : 0, sub: undefined, credit: c })),
+  ].sort((a, b) => a.rank - b.rank || a.day - b.day);
+  const left = paymentCalendar(state, month, today).filter((i) => !i.paid && !i.manualAmount && i.kind !== "debt");
   return (
     <div className="space-y-4">
-      {/* Статистика */}
-      <div className="grid grid-cols-3 gap-2">
-        <Card className="!px-0 !pt-3">
-          <div className="text-[13px] text-dim">В месяц</div>
-          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em]">{formatMoney(monthly)}</div>
-        </Card>
-        <Card className="!px-0 !pt-3">
-          <div className="text-[13px] text-dim">В год</div>
-          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em]">
-            {formatMoney(monthly * 12)}
-          </div>
-        </Card>
-        <Card className="!px-0 !pt-3">
-          <div className="text-[13px] text-dim">Оплачено</div>
-          <div className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.025em] text-pos">
-            {formatMoney(spent)}
-          </div>
-        </Card>
+      <div className="card pb-4 pt-4">
+        <div className="px-5 text-[13px] text-dim">Платежи каждый месяц</div>
+        <div className="num mt-2 px-5 text-[clamp(34px,11vw,60px)] leading-[0.85]">{formatMoney(total)}</div>
+        <div className="mt-3 px-5 text-[14px] leading-snug text-dim">
+          {left.length
+            ? `В ${IN_MONTH[Number(month.slice(5)) - 1]} осталось ${formatMoney(sum(left))}, ${left.length} ${plural(left.length, ["платёж", "платежа", "платежей"])}`
+            : `За ${monthLabel(month).split(" ")[0].toLowerCase()} всё оплачено`}
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onAdd({})}
-        className="k btn-quiet w-full min-h-[48px] text-[15px]"
-      >
-        Добавить подписку
-      </button>
+      <Changes state={state} title="Нашёл в выписках" />
 
-      {/* Предложения из трат */}
-      {suggestions.length > 0 && (
-        <div>
-          <SectionTitle>Похоже на подписки в тратах</SectionTitle>
-          <Card className="!p-0">
-            {suggestions.slice(0, 6).map((s, i) => (
-              <div
-                key={`${s.category}|${s.note}`}
-                className={`flex items-center gap-3 px-4 py-3 ${
-                  i > 0 ? "border-t border-line" : ""
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[16px] font-bold tracking-[-0.01em]">
-                    {s.note || s.category}
-                  </div>
-                  <div className="truncate text-[13px] text-dim">
-                    {formatMoney(s.amount)} · ~{s.dayOfMonth} числа · в {s.months}{" "}
-                    мес.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onAdd(s)}
-                  className="k btn-tint shrink-0 min-h-[36px] px-3.5 text-[14px]"
-                >
-                  Добавить
-                </button>
-              </div>
-            ))}
-          </Card>
-          <p className="mt-1.5 text-[13px] text-dim">
-            Найдено по повторяющимся одинаковым тратам в разных месяцах.
-          </p>
+      {/* Платежи */}
+      <div className="card pb-2">
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+          <span className="zag">Платежи</span>
+          <button type="button" onClick={onAdd} className="slovo text-[14px]">
+            Добавить
+          </button>
         </div>
-      )}
-
-      {items.length === 0 && suggestions.length === 0 && (
-        <Card>
-          <p className="py-8 text-center text-[15px] text-dim">
-            Подписок пока нет
-          </p>
-        </Card>
-      )}
-
-      {/* Список подписок */}
-      {items.length > 0 && (
-        <div>
-          <SectionTitle>Мои подписки</SectionTitle>
-          <Card className="!p-0">
-            {items.map((s, i) => (
-              <div
-                key={s.rule.id}
-                className={`flex items-center gap-3 px-4 py-3 ${
-                  i > 0 ? "border-t border-line" : ""
-                } ${s.active ? "" : "opacity-50"}`}
-              >
+        {items.length + credits.length === 0 && (
+          <p className="px-5 py-6 text-center text-[15px] text-dim">Добавьте аренду, связь, подписки, всё, что платите каждый месяц</p>
+        )}
+        {rows.map((r) => {
+          if (r.credit) return <CreditRow key={r.key} c={r.credit} onOpen={onOpenCredits} />;
+          const s = r.sub!;
+          return (
+            <div key={r.key} className={`flex items-center gap-3 px-5 py-2.5 ${s.active ? "" : "opacity-50"}`}>
+              <button type="button" onClick={() => onOpen(s.rule.id)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-[16px] font-bold tracking-[-0.01em]">{s.rule.title || s.rule.category}</span>
+                <span className="block truncate text-[13px] text-dim">
+                  {formatMoney(s.rule.amount)}, {s.rule.dayOfMonth} числа, {accountName(s.rule.accountId)}
+                </span>
+              </button>
+              {!s.active ? (
+                <span className="shrink-0 text-[13px] text-dim">выключена</span>
+              ) : s.paid ? (
+                <span className="badge badge-pos shrink-0">оплачено</span>
+              ) : (
                 <button
                   type="button"
                   onClick={() => onOpen(s.rule.id)}
-                  className="min-w-0 flex-1 text-left"
+                  className={`min-h-[36px] shrink-0 px-3.5 text-[14px] ${s.due ? "k btn-tint" : "btn-ghost"}`}
                 >
-                  <div className="truncate text-[16px] font-bold tracking-[-0.01em]">
-                    {s.rule.title || s.rule.category}
-                  </div>
-                  <div className="truncate text-[13px] text-dim">
-                    {formatMoney(s.rule.amount)} · {s.rule.dayOfMonth} числа ·{" "}
-                    {accountName(s.rule.accountId)}
-                  </div>
+                  Оплатить
                 </button>
-                {!s.active ? (
-                  <span className="shrink-0 text-[13px] text-dim">выключена</span>
-                ) : s.paid ? (
-                  <span className="badge badge-pos shrink-0">
-                    оплачено
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onPay(s.rule.id)}
-                    className={`min-h-[36px] shrink-0 px-3.5 text-[14px] ${
-                      s.due ? "k btn-tint" : "btn-ghost"
-                    }`}
-                  >
-                    Оплатить…
-                  </button>
-                )}
-              </div>
-            ))}
-          </Card>
+              )}
+            </div>
+          );
+        })}
+        <div className="px-5 pb-2 pt-2.5">
+          <button type="button" onClick={onAuto} className="slovo text-[14px]">
+            Что записывается само
+          </button>
+        </div>
+      </div>
+
+      {usual.length > 0 && <Usual list={usual} payments={total} />}
+    </div>
+  );
+}
+
+const IN_MONTH = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
+
+function CreditRow({ c, onOpen }: { c: MonthlyPayment; onOpen?: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-5 py-2.5 text-left active:bg-inset">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-bold tracking-[-0.01em]">{c.title}</span>
+        <span className="block truncate text-[13px] text-dim">
+          {formatMoney(c.amount)}, {c.day} числа, ещё {c.left} {plural(c.left ?? 0, ["платёж", "платежа", "платежей"])}
+        </span>
+      </span>
+      {c.paid ? <span className="badge badge-pos shrink-0">оплачено</span> : <span className="shrink-0 text-[13px] text-dim">кредит</span>}
+    </button>
+  );
+}
+
+// Еда, транспорт и прочее: сколько уходит обычно и сколько на это отвести. Отведённое это
+// месячный лимит категории, «Сводка» показывает, сколько от него осталось
+function Usual({ list, payments }: { list: UsualSpend[]; payments: number }) {
+  const { state, setBudget } = useStore();
+  const limit = (c: string) => state.budgets?.[c] ?? 0;
+  const empty = list.filter((u) => !limit(u.category));
+  const total = list.reduce((s, u) => s + (limit(u.category) || u.amount), 0);
+  // до пятисот вверх: план не должен ломаться от одной лишней покупки
+  const round = (x: number) => Math.ceil(x / 500) * 500;
+  return (
+    <div className="card pb-4">
+      <div className="px-5 pb-1 pt-4">
+        <span className="zag">Обычные траты</span>
+        <p className="mt-1 text-[13px] leading-snug text-dim">В среднем за три последних месяца. Справа, сколько отвести на месяц</p>
+      </div>
+      {list.map((u) => (
+        <label key={u.category} className="flex items-center gap-3 px-5 py-2">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[16px] font-bold tracking-[-0.01em]">{categoryShort(u.category)}</span>
+            <span className="block text-[13px] text-dim">обычно {formatMoney(u.amount)}</span>
+          </span>
+          <NumberInput
+            value={limit(u.category)}
+            onCommit={(n) => setBudget(u.category, Math.max(0, n))}
+            blankZero
+            className="field min-h-[40px] w-[104px] px-2.5 text-right text-[16px]"
+          />
+        </label>
+      ))}
+      {empty.length > 0 && (
+        <div className="px-5 pt-3">
+          <button
+            type="button"
+            onClick={() => empty.forEach((u) => setBudget(u.category, round(u.amount)))}
+            className="k btn-tint min-h-[44px] w-full text-[15px]"
+          >
+            Взять обычные за план
+          </button>
         </div>
       )}
+      <div className="mx-5 mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+        <span className="text-[15px] font-semibold">Всего на месяц</span>
+        <span className="tnum text-[20px] font-extrabold tracking-[-0.02em]">{formatMoney(total + payments)}</span>
+      </div>
     </div>
   );
 }
@@ -295,13 +294,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 // ===== Форма добавления подписки =====
 
-function SubForm({
-  preset,
-  onClose,
-}: {
-  preset: Partial<SubSuggestion>;
-  onClose: () => void;
-}) {
+function SubForm({ onClose }: { onClose: () => void }) {
   const { state, addRecurring } = useStore();
   const defaultAccount =
     (state.primaryAccountId &&
@@ -309,12 +302,10 @@ function SubForm({
       ? state.primaryAccountId
       : state.accounts[0]?.id) ?? "";
 
-  const [title, setTitle] = useState(preset.note ?? "");
-  const [category, setCategory] = useState(
-    preset.category ?? "Мобильный / подписки"
-  );
-  const [amount, setAmount] = useState(preset.amount ? String(preset.amount) : "");
-  const [day, setDay] = useState(String(preset.dayOfMonth ?? 1));
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Мобильный / подписки");
+  const [amount, setAmount] = useState("");
+  const [day, setDay] = useState("1");
   const [accountId, setAccountId] = useState(defaultAccount);
   const [error, setError] = useState("");
   // null — решает автоматика (нашли ли похожую трату в этом месяце)
@@ -375,7 +366,7 @@ function SubForm({
 
   return (
     <div className="space-y-3">
-      <h2 className="zag">Новая подписка</h2>
+      <h2 className="zag">Новый ежемесячный платёж</h2>
       <Card>
         <div className="space-y-4">
           <div>
@@ -385,7 +376,7 @@ function SubForm({
               value={title}
               autoFocus
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Netflix, Spotify, Claude…"
+              placeholder="Квартира, связь, подписка"
               className={fieldCls}
             />
           </div>
@@ -768,14 +759,14 @@ function SubDetail({ rule, onClose }: { rule: RecurringRule; onClose: () => void
         <button
           type="button"
           onClick={() => {
-            if (confirm("Удалить подписку? Прошлые оплаты останутся в операциях.")) {
+            if (confirm("Удалить платёж из плана? Прошлые оплаты останутся в операциях.")) {
               deleteRecurring(rule.id);
               onClose();
             }
           }}
           className="k btn-quiet text-error mt-3 w-full"
         >
-          Удалить подписку
+          Удалить из плана
         </button>
       </Card>
     </div>

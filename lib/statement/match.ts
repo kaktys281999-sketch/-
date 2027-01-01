@@ -70,6 +70,7 @@ export interface PlaceMemory {
   uses: Map<string, number>;
   notes: Map<string, number>;
   rules: Map<string, number>;
+  max: number; // самая большая сумма в копейках
 }
 export type Memory = Map<string, PlaceMemory>;
 
@@ -86,10 +87,11 @@ export function remember(memory: Memory, place: string, move: Move): void {
   const key = memoryKey(place, move.kop);
   let m = memory.get(key);
   if (!m) {
-    m = { n: 0, uses: new Map(), notes: new Map(), rules: new Map() };
+    m = { n: 0, uses: new Map(), notes: new Map(), rules: new Map(), max: 0 };
     memory.set(key, m);
   }
   m.n++;
+  m.max = Math.max(m.max, Math.abs(move.kop));
   const add = (map: Map<string, number>, k: string) => map.set(k, (map.get(k) ?? 0) + 1);
   add(m.uses, useKey(move));
   if (move.note.trim()) add(m.notes, move.note.trim());
@@ -344,7 +346,7 @@ export function matchRows(
   const learned: Memory = new Map(
     [...memory].map(([k, m]) => [
       k,
-      { n: m.n, uses: new Map(m.uses), notes: new Map(m.notes), rules: new Map(m.rules) },
+      { n: m.n, uses: new Map(m.uses), notes: new Map(m.notes), rules: new Map(m.rules), max: m.max },
     ])
   );
   for (const [i, j] of unambiguous(rows, moves)) remember(learned, described[i].place, moves[j]);

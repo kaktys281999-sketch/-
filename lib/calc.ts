@@ -708,70 +708,6 @@ export function subscriptionsDue(
   return out;
 }
 
-// ----- Автоопределение подписок из истории трат -----
-export interface SubSuggestion {
-  category: string;
-  note: string;
-  amount: number;
-  dayOfMonth: number;
-  months: number; // в скольких месяцах встречалось
-}
-
-function mostCommon(nums: number[]): { value: number; count: number } {
-  const m = new Map<number, number>();
-  for (const n of nums) m.set(n, (m.get(n) ?? 0) + 1);
-  let best = nums[0] ?? 0;
-  let count = 0;
-  for (const [v, c] of m) if (c > count) { best = v; count = c; }
-  return { value: best, count };
-}
-
-// Похожие на подписки траты: одинаковая сумма повторяется в ≥2 месяцах,
-// исключая уже заведённые подписки и операции от правил.
-export function suggestSubscriptions(state: AppState): SubSuggestion[] {
-  const existingSig = new Set(
-    subscriptionRules(state).map(
-      (r) => `${r.category}|${(r.note || r.title || "").trim().toLowerCase()}`
-    )
-  );
-
-  const groups = new Map<
-    string,
-    { category: string; note: string; amounts: number[]; days: number[]; months: Set<string> }
-  >();
-
-  for (const o of state.operations) {
-    if (o.deleted || o.recurringId) continue;
-    if (o.type !== "expense_personal" && o.type !== "expense_work") continue;
-    const note = (o.note || "").trim();
-    const key = `${o.category}|${note.toLowerCase()}`;
-    const g =
-      groups.get(key) ??
-      { category: o.category, note, amounts: [], days: [], months: new Set<string>() };
-    g.amounts.push(o.amount);
-    g.days.push(Number(o.date.slice(8, 10)));
-    g.months.add(monthKeyFromISO(o.date));
-    groups.set(key, g);
-  }
-
-  const res: SubSuggestion[] = [];
-  for (const g of groups.values()) {
-    if (g.months.size < 2) continue;
-    const amount = mostCommon(g.amounts);
-    if (amount.count < 2) continue; // одинаковая сумма должна повторяться
-    const sig = `${g.category}|${g.note.toLowerCase()}`;
-    if (existingSig.has(sig)) continue;
-    res.push({
-      category: g.category,
-      note: g.note,
-      amount: amount.value,
-      dayOfMonth: mostCommon(g.days).value || 1,
-      months: g.months.size,
-    });
-  }
-  return res.sort((a, b) => b.months - a.months || b.amount - a.amount);
-}
-
 // ===== Производные вычисления (селекторы) =====
 
 // Все движения денег по счёту с датами и ключами (для сверки).
@@ -1033,7 +969,9 @@ export function accountMonthFlow(
   };
 }
 
-// Расход по конкретной категории за месяц
+// Расход по конкретной категории за месяц, без подписок и аренды. По нему считается
+// лимит: обязательные платежи стоят в плане отдельно («Каждый месяц»), иначе аренда
+// съедала бы лимит «Остального» в первый же день
 export function categoryExpense(
   state: AppState,
   category: string,
@@ -1041,7 +979,7 @@ export function categoryExpense(
 ): number {
   let sum = 0;
   for (const o of state.operations) {
-    if (o.deleted) continue;
+    if (o.deleted || o.recurringId) continue;
     if (o.type !== "expense_personal" && o.type !== "expense_work") continue;
     if (o.category !== category) continue;
     if (monthKeyFromISO(o.date) !== month) continue;

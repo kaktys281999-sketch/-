@@ -4,7 +4,8 @@
 import { AppState, BankRow, Operation } from "../types";
 import { assign, dayDiff, minutesApart, Move } from "./match";
 import { bankIdOf, isOwner, Owner, selfTransfer } from "./owner";
-import { similarity } from "./places";
+import { momentOfKey } from "./core";
+import { isNameless, similarity } from "./places";
 import type { Plan, PlanRow } from "./plan";
 
 const DAY_MIN = 24 * 60;
@@ -183,6 +184,42 @@ export function joinEarlier(
       used.add(best.f.o.id);
       r.target = { kind: "join", opId: best.f.o.id, otherId: best.f.anchor };
       r.sure = true;
+    }
+  }
+}
+
+// Строка прошлой загрузки ещё ждёт ответа («Пополнение. Система быстрых платежей»), а
+// сейчас пришла выписка второй стороны. Теперь видно, что это перевод себе, и спрашивать
+// уже не о чем
+export function joinWaiting(state: AppState, plans: Plan[], who: Owner): void {
+  const wait = Object.entries(state.bankRows ?? {}).filter(([, l]) => l.ask && !l.ok && !l.off && l.kop !== undefined);
+  if (!wait.length) return;
+  const used = new Set<string>();
+  for (const plan of plans) {
+    for (const r of plan.rows) {
+      if (r.status !== "new" || r.pair || r.target.kind === "join" || !MOVABLE.has(r.about.kind)) continue;
+      const self = selfTransfer(r.about, who);
+      if (self === false) continue;
+      let best: { key: string; acc: string; w: number } | null = null;
+      for (const [key, l] of wait) {
+        if (used.has(key) || l.ask!.acc === plan.accountId || l.kop !== -r.row.kop) continue;
+        const at = momentOfKey(key);
+        if (!at) continue;
+        const own = /^себе(?:,|$)/.test(l.place) || l.ask!.kind === "own" || isOwner(l.place, who.name);
+        // имя другого человека на той стороне, значит, это не перевод себе
+        if (!own && !isNameless(l.place) && !/^перевод ··/.test(l.place)) continue;
+        const mine = self === true || own;
+        const min = minutesApart(r.row, at);
+        const days = Math.abs(dayDiff(r.row.date, at.date));
+        if (!(min !== null ? min <= (mine ? DAY_MIN : BLIND_MIN) : days <= (mine ? 3 : 0))) continue;
+        const w = min !== null ? 5000 - min : 1000 - days;
+        if (!best || w > best.w) best = { key, acc: l.ask!.acc, w };
+      }
+      if (!best) continue;
+      used.add(best.key);
+      r.target = { kind: "transfer", otherId: best.acc, note: "" };
+      r.sure = true;
+      r.settles = best.key;
     }
   }
 }

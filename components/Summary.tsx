@@ -45,6 +45,7 @@ import { SpendingBreakdown } from "./SpendingBreakdown";
 import { MonthlyTrend } from "./MonthlyTrend";
 import { SpendingLine } from "./SpendingLine";
 import { Kletka } from "./Kletka";
+import { QuestionsCard } from "./Questions";
 import { Account } from "@/lib/types";
 
 // После стольких дней без записей «Сводка» предлагает загрузить выписку
@@ -83,6 +84,7 @@ export function Summary({
   onTransferFrom,
   onOpenSettings,
   onOpenStatement,
+  onOpenQuestions,
 }: {
   month: string;
   onSelectMonth?: (key: string) => void;
@@ -94,6 +96,7 @@ export function Summary({
   onTransferFrom?: (accountId: string) => void;
   onOpenSettings?: () => void;
   onOpenStatement?: () => void;
+  onOpenQuestions?: () => void;
 }) {
   const {
     state,
@@ -273,6 +276,9 @@ export function Summary({
   // Сколько полных дней без записей. Вчера и сегодня в выписку ещё не попали
   const until = accountedUntil(state);
   const silentDays = until ? -daysUntil(until) - 1 : null;
+  // Две суммы рядом, шестизначная с минусом прежним размером налезала на соседнюю
+  const bigSize =
+    Math.max(formatMoney(position).length, formatMoney(onHand).length) > 9 ? "text-[clamp(20px,6.2vw,42px)]" : "text-[clamp(27px,8vw,46px)]";
 
   return (
     <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
@@ -311,6 +317,8 @@ export function Summary({
         </div>
       )}
 
+      {onOpenQuestions && <QuestionsCard state={state} onOpen={onOpenQuestions} />}
+
       {/* Главное, траты месяца на краске */}
       <SpendingLine state={state} month={month} today={today} onOpen={onOpenOperations} />
 
@@ -318,14 +326,14 @@ export function Summary({
       <div className="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
         <div className="card pt-3">
           <div className="label">Реальная позиция</div>
-          <div className={`num mt-2 text-[clamp(27px,8vw,46px)] leading-[0.85] ${position < 0 ? "text-neg" : ""}`}>
+          <div className={`num mt-2 ${bigSize} leading-[0.85] ${position < 0 ? "text-neg" : ""}`}>
             {formatMoney(position)}
           </div>
           <div className="mt-2 text-[13px] text-dim">с кредитами и долгами</div>
         </div>
         <div className="card pt-3">
           <div className="label">На руках</div>
-          <div className="num mt-2 text-[clamp(27px,8vw,46px)] leading-[0.85]">{formatMoney(onHand)}</div>
+          <div className={`num mt-2 ${bigSize} leading-[0.85]`}>{formatMoney(onHand)}</div>
           <div className="mt-2 text-[13px] text-dim">на счетах и переплата</div>
         </div>
       </div>

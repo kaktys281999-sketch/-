@@ -15,7 +15,7 @@ import { mergeStatements } from "./merge";
 import { accountFor, isOwner, newAccountName } from "./owner";
 import { parseStatement, parseStatements } from "./parse";
 import { describe, describeRow, sameName } from "./places";
-import { Batch, buildBatch, manualEra, NO_CHOICES, PlanRow, summarize, Target, targetOf } from "./plan";
+import { Batch, buildBatch, Choices, manualEra, NO_CHOICES, PlanRow, summarize, Target, targetOf } from "./plan";
 import { readFile } from "./read";
 import { readSheet, SheetRow } from "./sheet";
 import { unzip } from "./zip";
@@ -292,6 +292,8 @@ function stmt(bank: Statement["bank"], rows: Raw[], p: Partial<Statement> = {}):
 const plan = (state: AppState, parts: [string, Statement][], apart?: Set<string>): Batch =>
   buildBatch(state, parts.map(([id, statement]) => ({ statement, account: state.accounts.find((a) => a.id === id) ?? { id, name: id, baseBalance: 0 } })), apart);
 const all = (b: Batch): PlanRow[] => b.plans.flatMap((p) => p.rows);
+// Владелец согласился со всем, что предложено в вопросах
+const agreed = (b: Batch): Choices => ({ ...NO_CHOICES, groups: Object.fromEntries(b.asks.map((a) => [a.key, a.target])) });
 const look = (t: Target) => (t.kind === "op" ? `${t.category}, ${t.note}` : t.kind === "transfer" ? `на ${t.otherId}` : t.kind === "sub" ? `подписка ${t.ruleId}` : t.kind === "debt" ? `${t.act} ${t.person}` : t.kind);
 const INSIDE = "Перевод между счетами одного клиента";
 
@@ -349,7 +351,7 @@ const INSIDE = "Перевод между счетами одного клиен
   const t = stmt("tbank", [["2026-11-02", "", 500, TOP], ["2026-11-03", "", 600, TOP], ["2026-11-10", "", 3000, TOP]]);
   const ya = stmt("yandex", [["2026-11-02", "10:00", -500, "Исходящий перевод СБП, Иван Петрович И., +7 900 000-00-01, Т-Банк"], ["2026-11-03", "10:00", -600, "Исходящий перевод СБП, Иван Петрович И., +7 900 000-00-01, Т-Банк"]]);
   const last = (b: Batch) => { const r = b.plans.find((p) => p.accountId === "tinkoff")!.rows[2]; return [look(r.target), r.sure]; };
-  eq([last(plan(app(past), [["tinkoff", t]])), last(plan(app(past), [["yandex", ya], ["tinkoff", t]]))], [["на yandex", true], ["Прочий доход, Пополнение", false]], "встречной строки нет, значит, деньги пришли не оттуда");
+  eq([last(plan(app(past), [["tinkoff", t]])), last(plan(app(past), [["yandex", ya], ["tinkoff", t]]))], [["Прочий доход, Пополнение", false], ["Прочий доход, Пополнение", false]], "под словом «Пополнение» бывают все подряд, по прошлым разам не угадываем");
 }
 // Перевод внесён руками один раз за два
 {
@@ -453,7 +455,7 @@ const INSIDE = "Перевод между счетами одного клиен
   const [one, ...others] = mergeStatements([fresh, month]);
   eq([others.length, one.from, one.to, one.closingKop, one.printed, one.gaps, one.inKop, one.outKop], [0, "2026-03-05", "2026-04-20", null, { date: "2026-04-04", kop: 5000 }, undefined, 150000, 157050], "общие дни не задвоены, остаток помним с последнего раза, когда его печатали");
   eq(one.rows.map((r) => [r.date, r.time, r.kop]).sort(), [["2026-03-10", "18:35", 150000], ["2026-03-11", "10:00", -70000], ["2026-03-11", "10:00", -70000], ["2026-03-14", "12:40", -15000], ["2026-04-10", "09:00", -2050]], "время взято из того документа, где оно есть");
-  const load = (state: AppState, st: Statement, id: string, at: number) => { const b = plan(state, [["tinkoff", st]]); return { b, after: applyBatch(state, b, NO_CHOICES, at, id) }; };
+  const load = (state: AppState, st: Statement, id: string, at: number) => { const b = plan(state, [["tinkoff", st]]); return { b, after: applyBatch(state, b, agreed(b), at, id) }; };
   const both = load(app(), one, "A", NOW);
   eq([both.after.operations.length, currentBalance(both.after, "tinkoff")], [5, 29.5], "остаток посчитан от напечатанного");
 
@@ -557,7 +559,7 @@ async function screens() {
     ["not-statement", "not-statement", "not-statement", "not-statement", "not-statement", "no-rows"],
     "битый файл не принят"
   );
-  eq(["Оплата по ЛС 5000000001 за период 202601", "Платеж по QR ЛС-5000000001-1 Без НДС"].map((x) => [describe(x, -1, { bank: "alfa" }).place, describe(x, -1).label]), [["коммуналка", "Коммуналка"], ["коммуналка", "Коммуналка"]], "номер лицевого счёта в запись не попадает");
+  eq(["Оплата по ЛС 5000000001 за период 202601", "Платеж по QR ЛС-5000000001-1 Без НДС"].map((x) => [describe(x, -1, { bank: "alfa" }).place, describe(x, -1).label]), [["коммуналка", "Коммуналка"], ["по лицевому счету", "По лицевому счёту"]], "номер лицевого счёта в запись не попадает, квартиру выдаёт период");
   const of = (text: string, kop: number) => { const d = describe(text, kop, { bank: "tbank" }); return [d.kind, d.toSelf ?? false, d.bank ?? "", d.label]; };
   eq([of("Себе в другой банк, Сбербанк", -1), of("Себе из другого банка", 1), of("Борис К.", 1), of("Снятие в банкомате Т-Банк", -1), of("Оплата в Борис К.", -1)[0]], [["other", true, "Сбербанк", "Себе"], ["other", true, "", "Себе"], ["person", false, "", "Борис К."], ["cash", false, "", "Наличные"], "shop"], "слова из приложения банка понятны");
 

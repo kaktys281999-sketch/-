@@ -48,7 +48,8 @@ import {
 } from "./sync";
 import { ensureAlfaAccounts } from "./accounts";
 import { applyBatch, undoImport } from "./statement/apply";
-import type { Batch, Choices } from "./statement/plan";
+import type { Batch, Choices, NewCredit } from "./statement/plan";
+import { Answer, answerRows, revertAnswer } from "./statement/questions";
 import { buildOutlook, outlookStale } from "./outlook";
 
 const STORAGE_KEY = "finance-tracker-v1";
@@ -106,6 +107,8 @@ interface StoreContextValue {
   state: AppState;
   addOperation: (op: Omit<Operation, "id">) => void;
   updateOperation: (id: string, op: Omit<Operation, "id">) => void;
+  // одна и та же правка у нескольких операций, например у всех покупок одного места
+  relabelOperations: (ids: string[], patch: Pick<Operation, "type" | "category" | "note">) => void;
   deleteOperation: (id: string) => void;
   restoreOperation: (id: string) => void;
   setAccountBalance: (id: string, currentBalance: number) => void;
@@ -157,6 +160,8 @@ interface StoreContextValue {
   // Выписки банков. acceptStatement возвращает id загрузки, по нему её отменяют
   acceptStatement: (batch: Batch, choices: Choices) => string;
   undoStatement: (importId: string) => void;
+  // Ответы на вопросы про непонятные строки. Возвращает отмену
+  answerQuestions: (parts: { keys: string[]; answer: Answer | null }[], draft?: NewCredit) => () => void;
   resetAll: () => void;
   // Синхронизация с Google-таблицей
   sync: SyncConfig;
@@ -605,6 +610,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 }
               : o
           ),
+        }),
+      }));
+    };
+
+    const relabelOperations: StoreContextValue["relabelOperations"] = (ids, patch) => {
+      const now = Date.now();
+      const set = new Set(ids);
+      setState((s) => ({
+        ...s,
+        ...touch({
+          operations: s.operations.map((o) => (set.has(o.id) && !o.deleted ? { ...o, ...patch, updatedAt: now } : o)),
         }),
       }));
     };
@@ -1235,6 +1251,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const undoStatement = (importId: string) => {
       setState((s) => undoImport(s, importId, Date.now()));
     };
+    const answerQuestions: StoreContextValue["answerQuestions"] = (parts, draft) => {
+      const now = Date.now();
+      const apply = (s: AppState) => parts.reduce((x, p) => answerRows(x, p.keys, p.answer, now, draft), s);
+      const before = stateRef.current;
+      const after = apply(before);
+      // между нажатием и записью могла прийти синхронизация, тогда отвечаем по свежим
+      setState((s) => (s === before ? after : apply(s)));
+      return () => setState((s) => revertAnswer(s, before, after, Date.now()));
+    };
 
     const resetAll = () => {
       setState((s) => {
@@ -1271,6 +1296,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       addOperation,
       updateOperation,
+      relabelOperations,
       deleteOperation,
       restoreOperation,
       setAccountBalance,
@@ -1304,6 +1330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settleDebt,
       acceptStatement,
       undoStatement,
+      answerQuestions,
       resetAll,
       sync,
       syncState,

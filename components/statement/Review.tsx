@@ -10,11 +10,11 @@ import { answeredAsks } from "@/lib/statement/answers";
 import { applyBatch } from "@/lib/statement/apply";
 import { dayDiff } from "@/lib/statement/match";
 import {
-  AskGroup,
   Batch,
   Choices,
   isAdding,
   isFixed,
+  isWaiting,
   NewCredit,
   Plan,
   PlanRow,
@@ -24,8 +24,8 @@ import {
 } from "@/lib/statement/plan";
 import { Card } from "../ui";
 import { FileErrors } from "./Pick";
-import { accountName, cap, creditName, DEBT_TEXT, Figure, ops, periodText, rub, sameTarget, targetLook, TargetTag } from "./parts";
-import { Ask, TargetPicker } from "./TargetPicker";
+import { accountName, cap, creditName, DEBT_TEXT, Figure, ops, periodText, rub } from "./parts";
+import { TargetPicker } from "./TargetPicker";
 
 export interface ReviewProps {
   state: AppState; // данные на момент открытия файлов вместе с новыми счетами
@@ -83,7 +83,7 @@ export function Review(p: ReviewProps) {
       </Card>
 
       <Accounts {...p} after={after} />
-      {batch.asks.length > 0 && <Asks {...p} />}
+      <Asks batch={batch} choices={choices} />
       <Buckets {...p} />
 
       {sum.old > 0 && (
@@ -96,7 +96,7 @@ export function Review(p: ReviewProps) {
               </span>
               <span className="mt-1 block text-[13px] leading-snug text-dim">
                 {ops(sum.old)} на {rub(sum.oldKop)} из времени, когда вы вели учёт руками. Часть могла быть внесена другой
-                суммой, поэтому сами не добавятся
+                суммой, поэтому сами не добавятся. Непонятные из них попадут в вопросы
               </span>
             </span>
             <input
@@ -302,131 +302,26 @@ function Balance({ value, typed, bank, onChange }: { value: number; typed: boole
   );
 }
 
-// ----- Вопросы -----
+// ----- Непонятное -----
 
-const ASKS_SHOWN = 6;
+const NAMES_SHOWN = 5;
 
-// Кому в этой загрузке уже решили записать новый долг: им можно и возвращать
-function newDebtors(choices: Choices): { lend: string[]; borrow: string[] } {
-  const all = [...Object.values(choices.groups), ...Object.values(choices.rows)];
-  const pick = (act: "lend" | "borrow") => all.flatMap((t) => (t.kind === "debt" && t.act === act ? [t.person] : []));
-  return { lend: pick("lend"), borrow: pick("borrow") };
-}
-
-function Asks({ state, batch, choices, onGroup, onCredit }: ReviewProps) {
-  // Ответы из файла стояли ещё до первого нажатия. Такие вопросы внизу, порядок
-  // дальше не меняем, чтобы список не прыгал под рукой
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const given = useMemo(() => answeredAsks(batch, choices), [batch]);
-  const fresh = batch.asks.filter((a) => !given.has(a.key));
-  const ready = batch.asks.filter((a) => given.has(a.key));
-  const [open, setOpen] = useState<string | null>(fresh[0]?.key ?? null);
-  const [all, setAll] = useState(false);
-  const [showReady, setShowReady] = useState(false);
-  const shown = [...(all ? fresh : fresh.slice(0, ASKS_SHOWN)), ...(showReady ? ready : [])];
+// Спрашиваем не здесь, а после загрузки: вопросы хранятся в данных, ответить можно и
+// завтра, и с телефона. Здесь только видно, о чём пойдёт речь
+function Asks({ batch, choices }: { batch: Batch; choices: Choices }) {
   const answered = useMemo(() => answeredAsks(batch, choices), [batch, choices]);
-  const lent = useMemo(() => newDebtors(choices), [choices]);
-  const many = batch.plans.length > 1;
-
-  // у строк одного человека ответы бывают разные: аванс, долг, билеты
-  function targetsOf(key: string): Target[] {
-    const rows = batch.plans.flatMap((p) => p.rows).filter((r) => r.group === key && r.status === "new" && !r.sure);
-    const out: Target[] = [];
-    for (const r of rows) {
-      const t = targetOf(r, choices);
-      if (!out.some((x) => sameTarget(x, t))) out.push(t);
-    }
-    return out;
-  }
-
-  function answer(g: AskGroup, t: Target) {
-    onGroup(g.key, t);
-    // сразу к следующему без ответа
-    const next = fresh.find((a) => a.key !== g.key && !answered.has(a.key));
-    if (next && fresh.indexOf(next) >= ASKS_SHOWN) setAll(true);
-    setOpen(next?.key ?? null);
-  }
-
+  const rows = batch.plans.flatMap((x) => x.rows).filter((r) => isWaiting(r, choices));
+  if (!rows.length) return null;
+  const names = [...new Set([...batch.asks.filter((a) => !answered.has(a.key)).map((a) => a.label), ...rows.map((r) => r.about.label)])];
+  const rest = names.length - NAMES_SHOWN;
   return (
-    <Card className="!px-0 !pb-2 !pt-4">
-      <div className="flex items-baseline justify-between px-5 pb-1">
-        <span className="text-[15px] font-semibold">Подскажите один раз</span>
-        <span className="tnum text-[13px] text-dim">
-          {answered.size} из {batch.asks.length}
-        </span>
-      </div>
-      <p className="px-5 pb-2 text-[13px] leading-snug text-dim">
-        {fresh.length
-          ? "Дальше эти места и люди разложатся сами. Без ответа попадут туда, что справа"
-          : "Ответы уже стоят, их можно проверить и поправить"}
-      </p>
-      {shown.map((g) => {
-        const own = targetsOf(g.key);
-        const t = own[0] ?? choices.groups[g.key] ?? g.target;
-        const done = answered.has(g.key);
-        const isOpen = open === g.key;
-        const ask: Ask = {
-          label: g.label,
-          note: g.target.kind === "op" && g.target.note ? g.target.note : g.label,
-          kind: g.kind,
-          income: g.income,
-          accountId: g.accountIds[0],
-          count: g.count,
-          kop: g.kop,
-          first: g.first,
-          suggested: g.target,
-        };
-        return (
-          <div key={g.key}>
-            <button
-              type="button"
-              onClick={() => setOpen(isOpen ? null : g.key)}
-              aria-expanded={isOpen}
-              className="flex w-full items-center gap-3 px-5 py-2.5 text-left active:bg-inset"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-medium">{g.label}</span>
-                <span className="block text-[13px] leading-snug text-dim">
-                  <span className={g.income ? "tnum text-pos" : "tnum"}>
-                    {g.income ? "+" : "−"}
-                    {rub(g.kop)}
-                  </span>
-                  {g.count > 1 ? `, ${g.count} ${plural(g.count, ["раз", "раза", "раз"])}` : ""}, {periodText(g.first, g.last)}
-                  {many && `, ${g.accountIds.map((id) => accountName(state.accounts, id)).join(", ")}`}
-                </span>
-              </span>
-              <TargetTag look={own.length > 1 ? { text: "По-разному" } : targetLook(t, state, choices.credits)} muted={!done} />
-            </button>
-            {isOpen && (
-              <div className="px-5 pb-3 pt-1">
-                <TargetPicker
-                  state={state}
-                  ask={ask}
-                  value={done && own.length < 2 ? t : null}
-                  credits={choices.credits ?? []}
-                  lent={lent}
-                  onPick={(x) => answer(g, x)}
-                  onCredit={(d) => {
-                    onCredit(d);
-                    answer(g, { kind: "credit", creditId: d.id });
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {!all && fresh.length > ASKS_SHOWN && (
-        <button type="button" onClick={() => setAll(true)} className="btn-ghost w-full text-[15px]">
-          Ещё {fresh.length - ASKS_SHOWN}
-        </button>
-      )}
-      {ready.length > 0 && !showReady && (
-        <button type="button" onClick={() => setShowReady(true)} className="btn-ghost w-full text-[15px]">
-          Уже отвечено, {ready.length}
-        </button>
-      )}
-    </Card>
+    <div className="uved px-4 py-3.5 text-[13px] leading-snug">
+      <span className="block text-[15px] font-semibold">Непонятных {rows.length}, их не добавлю</span>
+      <span className="mt-1 block text-ink-2">
+        {names.slice(0, NAMES_SHOWN).join(", ")}
+        {rest > 0 ? ` и ещё ${rest}` : ""}. После загрузки спрошу, что это было, ответить можно и позже
+      </span>
+    </div>
   );
 }
 
@@ -477,6 +372,13 @@ function bucketsOf(batch: Batch, choices: Choices): Bucket[] {
 }
 
 const ROWS_SHOWN = 30;
+
+// Кому в этой загрузке уже решили записать новый долг: им можно и возвращать
+function newDebtors(choices: Choices): { lend: string[]; borrow: string[] } {
+  const all = [...Object.values(choices.groups), ...Object.values(choices.rows)];
+  const pick = (act: "lend" | "borrow") => all.flatMap((t) => (t.kind === "debt" && t.act === act ? [t.person] : []));
+  return { lend: pick("lend"), borrow: pick("borrow") };
+}
 
 function Buckets({ state, batch, choices, onGroup, onRow, onCredit, onApart }: ReviewProps) {
   const buckets = useMemo(() => bucketsOf(batch, choices), [batch, choices]);
@@ -711,9 +613,9 @@ export function AcceptBar({
 }) {
   const rows = batch.plans.flatMap((x) => x.rows);
   const n = rows.filter((r) => isAdding(r, choices)).length;
-  const left = batch.asks.length - answeredAsks(batch, choices).size;
+  const asking = rows.filter((r) => isWaiting(r, choices)).length;
   const links = rows.some((r) => r.status === "matched") || Object.keys(choices.balances ?? {}).length > 0;
-  if (!n && !links) {
+  if (!n && !links && !asking) {
     return (
       <div className="list-niz px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
         <button type="button" onClick={onBack} className="k k--i btn-primary min-h-[52px] w-full text-[16px]">
@@ -724,15 +626,15 @@ export function AcceptBar({
   }
   return (
     <div className="list-niz px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
-      {left > 0 && (
-        <div className="mb-2 text-center text-[13px] text-dim">Без ответа {left}, это можно поправить и потом</div>
+      {asking > 0 && n > 0 && (
+        <div className="mb-2 text-center text-[13px] text-dim">Ещё {asking} спрошу после загрузки</div>
       )}
       <div className="flex gap-2.5">
         <button type="button" onClick={onBack} className="k btn-quiet min-h-[52px] px-5 text-[16px]">
           Назад
         </button>
         <button type="button" onClick={onAccept} className="k k--i btn-primary min-h-[52px] flex-1 text-[16px]">
-          {n ? `Добавить ${ops(n)}` : "Принять остаток"}
+          {n ? `Добавить ${ops(n)}` : asking ? "К вопросам" : "Принять остаток"}
         </button>
       </div>
     </div>

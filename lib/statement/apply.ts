@@ -1,43 +1,10 @@
 // Запись загруженных выписок в данные и отмена загрузки.
-import { Account, AppState, BankImport, BankRow, Credit, Debt, Operation, OpType, RecurringRule } from "../types";
-import { activeReconciliation, debtOutstanding, reconcileAccount, subscriptionOpId } from "../calc";
-import { addMonthsISO, generatePaymentDates, monthKeyFromISO, shiftMonth } from "../format";
-import { dayDiff } from "./match";
-import {
-  bankOpId,
-  Batch,
-  Choices,
-  isAdding,
-  NewCredit,
-  openDebts,
-  OTHER_INCOME,
-  plannedDay,
-  Plan,
-  PlanRow,
-  refsOf,
-  Target,
-  targetOf,
-} from "./plan";
+import { Account, AppState, BankImport, BankRow, Credit, Debt, Operation } from "../types";
+import { activeReconciliation, currentBalance, reconcileAccount } from "../calc";
+import { monthsFor, openLedger, toRub } from "./ledger";
+import { Batch, Choices, isAdding, isWaiting, Plan, PlanRow, refsOf, targetOf } from "./plan";
 
-const MISC = "Остальное / разное";
-const toRub = (kop: number) => Math.round(kop) / 100;
-const round2 = (x: number) => Math.round(x * 100) / 100;
-
-export function newCredit(draft: NewCredit, now: number): Credit {
-  const receivedDate = addMonthsISO(draft.first, -1);
-  return {
-    id: draft.id,
-    name: draft.name,
-    received: draft.received ?? round2(draft.payment * draft.count),
-    receivedDate,
-    payment: draft.payment,
-    count: draft.count,
-    paymentDates: generatePaymentDates(receivedDate, draft.count),
-    accountId: draft.accountId,
-    payments: [],
-    updatedAt: now,
-  };
-}
+export { newCredit } from "./ledger";
 
 export function applyPlan(state: AppState, plan: Plan, choices: Choices, now: number, importId: string): AppState {
   return applyBatch(state, { plans: [plan], asks: plan.asks }, choices, now, importId);
@@ -57,16 +24,10 @@ export function applyBatch(
     .filter((p) => !state.accounts.some((a) => a.id === p.accountId))
     .map((p): Account => ({ ...p.account, updatedAt: now }));
   const accounts = [...state.accounts, ...opened];
-  const accountIds = new Set(accounts.map((a) => a.id));
-
-  const ops = new Map(state.operations.map((o) => [o.id, o]));
-  const credits = new Map((state.credits ?? []).map((c) => [c.id, c]));
-  const debts = new Map((state.debts ?? []).map((d) => [d.id, d]));
-  const rules = new Map((state.recurring ?? []).map((r) => [r.id, r]));
-  const drafts = new Map((choices.credits ?? []).map((c) => [c.id, c]));
+  const ledger = openLedger(state, accounts, choices.credits ?? [], now);
   const bankRows: Record<string, BankRow> = { ...(state.bankRows ?? {}) };
   const importId = new Map(plans.map((p, i) => [p.accountId, plans.length === 1 ? batchId : `${batchId}-${i + 1}`]));
-  const count = new Map(plans.map((p) => [p.accountId, { added: 0, matched: 0, skipped: 0, credits: [] as string[] }]));
+  const count = new Map(plans.map((p) => [p.accountId, { added: 0, matched: 0, skipped: 0, asked: 0, credits: [] as string[] }]));
 
   const link = (r: PlanRow, to: string, extra: Partial<BankRow> = {}) => {
     bankRows[r.row.key] = { to, place: r.about.place, imp: importId.get(r.accountId)!, at: now, kop: r.row.kop, ...extra };
@@ -81,7 +42,13 @@ export function applyBatch(
     .sort((a, b) => (when(a.r) < when(b.r) ? -1 : when(a.r) > when(b.r) ? 1 : a.i - b.i))
     .map((x) => x.r);
 
-  const months = monthsFor(rows, choices, rules, ops);
+  const months = monthsFor(
+    rows.flatMap((r) => {
+      const t = isAdding(r, choices) ? targetOf(r, choices) : null;
+      return t?.kind === "sub" && !t.month ? [{ key: r.row.key, date: r.row.date, ruleId: t.ruleId }] : [];
+    }),
+    ledger
+  );
 
   for (const r of rows) {
     const n = count.get(r.accountId)!;
@@ -91,6 +58,13 @@ export function applyBatch(
       n.matched++;
       continue;
     }
+    // Непонятное не записываем, а запоминаем вопросом (questions.ts). Остаток от
+    // этого не страдает, его назвал банк
+    if (isWaiting(r, choices)) {
+      link(r, "", { ask: { acc: r.accountId, label: r.about.label, kind: r.about.kind, guess: r.target } });
+      n.asked++;
+      continue;
+    }
     if (!isAdding(r, choices)) {
       // не внесённое тогда не запоминаем: предложим снова, если попросят
       if (r.status === "old") continue;
@@ -98,143 +72,16 @@ export function applyBatch(
       n.skipped++;
       continue;
     }
-    const refs = write(r, targetOf(r, choices));
+    const { key, date, time, kop } = r.row;
+    const before = ledger.opened.length;
+    const refs = ledger.write({ key, date, time, kop, accountId: r.accountId, label: r.about.label }, targetOf(r, choices), months.get(key));
+    n.credits.push(...ledger.opened.slice(before));
     link(r, refs.to, refs.extra);
     if (refs.extra.add) n.added++;
     else n.matched++;
-  }
-
-  // Запись одной строки. Возвращает ссылку на неё
-  function write(r: PlanRow, t: Target): { to: string; extra: Partial<BankRow> } {
-    const amount = toRub(Math.abs(r.row.kop));
-    const { accountId } = r;
-    const out = r.row.kop < 0;
-    const common = { date: r.row.date, amount, ...(r.row.time ? { time: r.row.time } : {}), updatedAt: now };
-    const id = bankOpId(r.row.key);
-    const added = (to: string) => ({ to, extra: { add: true } });
-
-    if (t.kind === "join") {
-      const o = ops.get(t.opId);
-      if (o && !o.deleted) {
-        const { type, category, note, accountId: from, toAccountId } = o;
-        ops.set(o.id, {
-          ...o,
-          type: "transfer",
-          category: "",
-          note: type === "transfer" ? note : "",
-          accountId: out ? accountId : t.otherId,
-          toAccountId: out ? t.otherId : accountId,
-          updatedAt: now,
-        });
-        const prev = { type, category, note, accountId: from, ...(toAccountId ? { toAccountId } : {}) };
-        return { to: `op:${o.id}`, extra: { prev } };
-      }
-      t = { kind: "transfer", otherId: t.otherId, note: "" };
-    }
-    if (t.kind === "credit") {
-      let c = credits.get(t.creditId);
-      const draft = c ? undefined : drafts.get(t.creditId);
-      if (draft) {
-        c = newCredit(draft, now);
-        count.get(accountId)!.credits.push(c.id);
-      }
-      if (c && !c.deleted) {
-        const payment = { id, date: r.row.date, amount, accountId };
-        credits.set(c.id, { ...c, payments: [...c.payments.filter((p) => p.id !== id), payment], updatedAt: now });
-        return added(`creditpay:${c.id}:${id}`);
-      }
-    }
-    if (t.kind === "sub") {
-      const rule = rules.get(t.ruleId);
-      const month = t.month ?? months.get(r.row.key);
-      const subId = subscriptionOpId(t.ruleId, month ?? "");
-      const exists = ops.get(subId);
-      if (rule && month && (!exists || exists.deleted)) {
-        ops.set(subId, {
-          ...common,
-          id: subId,
-          type: rule.type,
-          category: rule.category,
-          accountId,
-          note: rule.title || rule.note || "",
-          recurringId: rule.id,
-        });
-        return added(`op:${subId}`);
-      }
-      // за этот месяц уже оплачено, второй платёж ложится обычной тратой
-      if (rule) t = { kind: "op", type: rule.type as "expense_personal", category: rule.category, note: rule.title || rule.note || "" };
-    }
-    if (t.kind === "debt") {
-      const to = writeDebt(r, t, id, amount);
-      if (to) return added(to);
-      t = {
-        kind: "op",
-        type: "credit_loan",
-        category: t.act === "repay" ? "Платёж по кредиту" : out ? "Дал в долг" : "Возврат долга мне",
-        note: t.person,
-      };
-    }
-    if (t.kind === "transfer" && accountIds.has(t.otherId) && t.otherId !== accountId) {
-      ops.set(id, {
-        ...common,
-        id,
-        type: "transfer",
-        category: "",
-        accountId: out ? accountId : t.otherId,
-        toAccountId: out ? t.otherId : accountId,
-        note: t.note,
-      });
-      return added(`op:${id}`);
-    }
-    // Обычная запись. Сюда же попадает цель, которой больше нет (удалили счёт)
-    const plain =
-      t.kind === "op"
-        ? { type: t.type, category: t.category, note: t.note }
-        : {
-            type: (out ? "expense_personal" : "income") as OpType,
-            category: out ? MISC : OTHER_INCOME,
-            note: r.about.label,
-          };
-    ops.set(id, { ...common, id, accountId, ...plain });
-    return added(`op:${id}`);
-  }
-
-  // Новый долг или платёж по открытому. Платёж больше остатка закрывает
-  // следующие долги того же человека, хвост остаётся на последнем
-  function writeDebt(r: PlanRow, t: Target & { kind: "debt" }, id: string, amount: number): string | null {
-    const { accountId } = r;
-    if (t.act === "lend" || t.act === "borrow") {
-      const debt: Debt = {
-        id,
-        direction: t.act === "lend" ? "owed_to_me" : "i_owe",
-        person: t.person,
-        amount,
-        date: r.row.date,
-        accountId,
-        note: "",
-        payments: [],
-        updatedAt: now,
-      };
-      debts.set(id, debt);
-      return `debt:${id}`;
-    }
-    const list = openDebts([...debts.values()], t.act, t.person);
-    if (!list.length) return null;
-    const refs: string[] = [];
-    let left = amount;
-    list.forEach((d, i) => {
-      if (left <= 0.005) return;
-      const part = i === list.length - 1 ? left : Math.min(left, round2(debtOutstanding(d)));
-      const pid = i ? `${id}-${i + 1}` : id;
-      debts.set(d.id, {
-        ...d,
-        payments: [...d.payments.filter((p) => p.id !== pid), { id: pid, date: r.row.date, amount: round2(part), accountId }],
-        updatedAt: now,
-      });
-      refs.push(`debtpay:${d.id}:${pid}`);
-      left = round2(left - part);
-    });
-    return refs.join(" ");
+    // первая сторона этого перевода ждала ответа с прошлой загрузки
+    const first = r.settles ? bankRows[r.settles] : undefined;
+    if (r.settles && first) bankRows[r.settles] = { ...first, to: refs.to, ok: true, at: now };
   }
 
   // Вторая сторона переводов ссылается на ту же запись. Если первую решили не
@@ -247,15 +94,7 @@ export function applyBatch(
     count.get(r.accountId)!.matched++;
   }
 
-  const next: AppState = {
-    ...state,
-    accounts,
-    operations: [...ops.values()],
-    credits: [...credits.values()],
-    ...(state.debts || debts.size ? { debts: [...debts.values()] } : {}),
-    bankRows,
-    updatedAt: now,
-  };
+  const next: AppState = { ...ledger.into(state), accounts, bankRows, updatedAt: now };
 
   // Остатки сверяем в конце, когда все переводы уже на месте. Старая выписка
   // более свежую сверку не сбивает.
@@ -265,11 +104,21 @@ export function applyBatch(
     const account = accounts.find((a) => a.id === accountId)!;
     const typed = st.closingKop === null ? choices.balances?.[accountId] : undefined;
     const closing = st.closingKop === null ? (typed?.value ?? null) : toRub(st.closingKop);
-    // остатка на конец нет, но внутри периода банк его печатал: считаем от него
-    const printed = closing === null ? st.printed : undefined;
-    const known = printed ? toRub(printed.kop) : closing;
-    const date = typed?.date ?? printed?.date ?? st.to;
     const current = activeReconciliation(account);
+    // Остатка на конец нет, но внутри периода банк его печатал. Дальше считаем по
+    // строкам самой выписки, среди них есть и те, что ещё ждут ответа
+    const after = (day: string, rows: PlanRow[]) => rows.reduce((sum, r) => sum + (r.row.date > day ? r.row.kop : 0), 0);
+    const waiting = p.rows.filter((r) => isWaiting(r, choices));
+    const counted =
+      closing !== null
+        ? null
+        : st.printed
+          ? st.printed.kop + after(st.printed.date, p.rows)
+          : waiting.length
+            ? Math.round(currentBalance(next, accountId) * 100) + after(current?.date ?? "", waiting)
+            : null;
+    const known = counted === null ? closing : toRub(counted);
+    const date = typed?.date ?? st.to;
     const reconcile = known !== null && (!current || current.date <= date);
     if (reconcile) {
       const fields = reconcileAccount(next, accountId, known, date, now);
@@ -285,6 +134,7 @@ export function applyBatch(
       added: n.added,
       matched: n.matched,
       skipped: n.skipped,
+      ...(n.asked ? { asked: n.asked } : {}),
       closing,
       ...(plans.length > 1 ? { batch: batchId } : {}),
       bank: st.bank,
@@ -304,39 +154,6 @@ export function applyBatch(
   }
   next.bankImports = [...(state.bankImports ?? []), ...records];
   return next;
-}
-
-// Владелец сказал «это аренда» про все платежи человеку. Месяц берём по дню:
-// платёж ближе всех к сроку закрывает этот срок, 30 ноября это уже декабрь.
-// Кому срока не хватило, ложится обычной тратой.
-function monthsFor(
-  rows: PlanRow[],
-  choices: Choices,
-  rules: ReadonlyMap<string, RecurringRule>,
-  ops: ReadonlyMap<string, Operation>
-): Map<string, string> {
-  const options: { key: string; id: string; month: string; days: number }[] = [];
-  for (const r of rows) {
-    if (!isAdding(r, choices)) continue;
-    const t = targetOf(r, choices);
-    const rule = t.kind === "sub" && !t.month ? rules.get(t.ruleId) : undefined;
-    if (!rule) continue;
-    const at = monthKeyFromISO(r.row.date);
-    for (const month of [shiftMonth(at, -1), at, shiftMonth(at, 1)]) {
-      const id = subscriptionOpId(rule.id, month);
-      const paid = ops.get(id);
-      const days = Math.abs(dayDiff(r.row.date, plannedDay(rule, month)));
-      if ((!paid || paid.deleted) && days <= 20) options.push({ key: r.row.key, id, month, days });
-    }
-  }
-  const out = new Map<string, string>();
-  const closed = new Set<string>();
-  for (const o of options.sort((x, y) => x.days - y.days)) {
-    if (out.has(o.key) || closed.has(o.id)) continue;
-    out.set(o.key, o.month);
-    closed.add(o.id);
-  }
-  return out;
 }
 
 // ----- Отмена -----
@@ -390,9 +207,14 @@ export function undoImport(state: AppState, id: string, now: number): AppState {
     if (l.add) refsOf(l).forEach((ref) => gone.add(ref));
     if (l.prev && l.to.startsWith("op:")) restore.set(l.to.slice(3), l.prev);
   }
-  // связи других загрузок с убранными записями тоже теряют смысл
+  // связи других загрузок с убранными записями тоже теряют смысл, а строка, за которую
+  // ответила эта загрузка, снова ждёт ответа
   for (const [key, l] of Object.entries(bankRows)) {
-    if (!l.off && l.to && refsOf(l).every((ref) => gone.has(ref))) bankRows[key] = { ...l, off: true, at: now };
+    if (l.off || !l.to || !refsOf(l).every((ref) => gone.has(ref))) continue;
+    if (l.ask) {
+      const { ok: _answered, ...rest } = l;
+      bankRows[key] = { ...rest, to: "", at: now };
+    } else bankRows[key] = { ...l, off: true, at: now };
   }
 
   const paysOf = (kind: "creditpay" | "debtpay", owner: string) => {

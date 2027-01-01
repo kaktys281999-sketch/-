@@ -40,6 +40,7 @@ export const TYPES: TypeDef[] = [
       { name: "Claude / GPT / нейросети", sign: -1 },
       { name: "Profi", sign: -1 },
       { name: "Selectel / хостинг", sign: -1 },
+      { name: "Партнёрам / подрядчикам", sign: -1 },
     ],
   },
   {

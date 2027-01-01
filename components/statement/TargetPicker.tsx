@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AppState } from "@/lib/types";
 import { TYPES } from "@/lib/categories";
 import { categoryShort } from "@/lib/categoryStyle";
-import { formatDateShort } from "@/lib/format";
+import { addDaysISO, formatDateShort } from "@/lib/format";
 import { uid } from "@/lib/store";
 import { activeCredits, activeSubscriptions, creditInstallments, debtOutstanding } from "@/lib/calc";
 import { debtPerson, NewCredit, Target } from "@/lib/statement/plan";
@@ -145,6 +145,7 @@ export function TargetPicker({
       {form && (
         <CreditForm
           ask={ask}
+          state={state}
           accountName={state.accounts.find((a) => a.id === ask.accountId)?.name ?? ""}
           onSave={(d) => {
             setForm(false);
@@ -178,7 +179,7 @@ export function TargetPicker({
 
 // Кредит, которого в приложении ещё нет: платёж и день известны из выписки,
 // спросить надо только, сколько осталось
-function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: string; onSave: (d: NewCredit) => void }) {
+function CreditForm({ ask, state, accountName, onSave }: { ask: Ask; state: AppState; accountName: string; onSave: (d: NewCredit) => void }) {
   const [name, setName] = useState(accountName ? `Кредит, ${accountName}` : "Кредит");
   const [payment, setPayment] = useState(String(Math.round(ask.kop / ask.count) / 100).replace(".", ","));
   const [left, setLeft] = useState("");
@@ -196,6 +197,7 @@ function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: strin
       count: ask.count + more,
       first: ask.first,
       accountId: ask.accountId,
+      ...loanBefore(state, ask.first),
     });
   }
   const field = "field mt-1 min-h-[44px] w-full !bg-[var(--fin-card)] px-3 text-[16px]";
@@ -229,4 +231,13 @@ function CreditForm({ ask, accountName, onSave }: { ask: Ask; accountName: strin
       </button>
     </div>
   );
+}
+
+// Сколько дали на руки. Деньги пришли не раньше чем за полтора месяца до первого
+// платежа, и такой приход один, значит, это он. Иначе переплату не посчитать
+function loanBefore(state: AppState, first: string): { received?: number } {
+  const given = state.operations.filter(
+    (o) => !o.deleted && o.type === "credit_loan" && o.category === "Получен кредит" && o.date <= first && o.date >= addDaysISO(first, -45)
+  );
+  return given.length === 1 ? { received: given[0].amount } : {};
 }

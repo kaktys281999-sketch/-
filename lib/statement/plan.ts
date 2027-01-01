@@ -7,17 +7,18 @@
 // - повторная загрузка ничего не задваивает (связи state.bankRows и постоянные
 //   id вида bank-<ключ строки>);
 // - остаток счёта после загрузки равен исходящему остатку банка;
-// - загрузку можно отменить целиком, остатки вернутся прежними.
+// - загрузку можно отменить целиком, остатки вернутся прежними;
+// - непонятное само не добавляется. Строка ждёт ответа владельца (questions.ts).
 // Запись в данные и отмена в apply.ts.
 import { Account, AppState, BankRow, Debt, OpType, RecurringRule } from "../types";
-import { creditInstallments, debtOutstanding, noteKey, subscriptionOpId } from "../calc";
+import { accountBalanceAt, creditInstallments, debtOutstanding, noteKey, subscriptionOpId } from "../calc";
 import { getCategorySign } from "../categories";
 import { addDaysISO, monthKeyFromISO, shiftMonth } from "../format";
 import { Gap, momentOfKey, Statement, StatementRow } from "./core";
-import { Described, describeRow, findKnown, lower, MoveKind, placeKey, sameName, similarity } from "./places";
+import { Described, describeRow, findKnown, isNameless, lower, MoveKind, placeKey, sameName, similarity } from "./places";
 import { dayDiff, matchRows, Memory, memoryKey, Move, movesOf, PlaceMemory, remember, top } from "./match";
 import { accountByBank, bankIdOf, businessAccount, insideAccount, isBusiness, isOwner, nameByPhone, Owner, ownerOf, selfTransfer, toSelfPlace } from "./owner";
-import { joinEarlier, matchElsewhere, matchOtherSide, pairTransfers } from "./pairs";
+import { joinEarlier, joinWaiting, matchElsewhere, matchOtherSide, pairTransfers } from "./pairs";
 
 export { isOwner, placeKey };
 
@@ -58,6 +59,9 @@ export interface PlanRow {
   pair?: { accountId: string; key: string; lead: boolean };
   elsewhere?: string; // запись нашлась на другом счёте
   undone?: boolean; // залог или отменённая покупка: деньги вернулись целиком
+  // ключ строки прошлой загрузки, которая ждала ответа, а оказалась первой стороной
+  // этого перевода
+  settles?: string;
 }
 
 export interface AskGroup {
@@ -257,7 +261,7 @@ export function plannedDay(rule: RecurringRule, month: string): string {
 const NEVER_SUB = new Set<MoveKind>(["own", "cash", "credit", "interest", "cashback", "refund", "fee"]);
 
 // Строка, которой ещё нужно место: новая, не часть перевода
-const open = (r: PlanRow) => r.status === "new" && !r.pair && !r.undone && r.target.kind !== "join";
+const open = (r: PlanRow) => r.status === "new" && !r.pair && !r.undone && !r.settles && r.target.kind !== "join";
 
 function assignSubscriptions(state: AppState, rows: PlanRow[], from: string, to: string, memory: Memory): void {
   const live = new Set(state.operations.filter((o) => !o.deleted).map((o) => o.id));
@@ -292,6 +296,8 @@ function assignSubscriptions(state: AppState, rows: PlanRow[], from: string, to:
         if (learned >= 0.4 && days <= 14 && off <= rule.amount * 0.5) score = 100 + learned * 20;
         else if (off <= 1 && days <= 6 && (rule.accountId === r.accountId || named >= 0.8)) score = 70 + named * 20;
         else if (named >= 0.75 && days <= 12 && off <= rule.amount * 0.35) score = 60 + named * 10;
+        // налог и коммуналка каждый месяц на другую сумму, узнаём по имени
+        else if (named >= 0.95 && days <= 14 && sum >= rule.amount * 0.3 && sum <= rule.amount * 2.5) score = 55;
         if (score) options.push({ row: r, ruleId: rule.id, month, score: score - days * 1.5 - (off / rule.amount) * 20 });
       }
     }
@@ -459,20 +465,26 @@ function suggest(
     if (other) return toAccount(other, true);
   }
 
+  // банк выдал кредит, который владелец уже завёл сам. Это не доход
+  const loan = income && !row.side ? loanGiven(state, row.date, row.kop) : null;
+  if (loan) return { target: op("credit_loan", "Получен кредит", loan), sure: true };
+
   // долг на расчётный счёт не возвращают
   const lends = (about.kind === "person" || about.kind === "other") && !(row.side && income);
   const debt = lends ? debtGuess(state, about, row.kop, known, memory) : null;
   if (debt) return { target: debt, sure: false };
 
+  const nameless = isNameless(about.place);
   if (known) {
     const use = top(known.uses)!;
     const share = use.n / known.n;
     const usual = usualNote(known);
     const own = about.kind === "own" || use.value.startsWith("transfer");
     const target = fromUse(use.value, usual ?? (own ? "" : about.label));
-    if (target) {
-      const enough = about.kind === "person" ? known.n >= 2 && share >= 0.75 : share >= 0.6;
-      return { target, sure: enough };
+    // под словом «Пополнение» сегодня может быть уже другой человек
+    if (target && (!nameless || (known.n >= 3 && share >= 0.75))) {
+      const enough = about.kind === "person" ? known.n >= 2 && share >= 0.75 && !vague(state, about, target, memory) : share >= 0.6;
+      return { target, sure: enough && !nameless };
     }
   }
 
@@ -534,6 +546,43 @@ function suggest(
   }
   return { target: fallback, sure: false };
 }
+
+// «Остальное, Пётр» это не ответ, а его отсутствие. И человека, с которым были долги,
+// каждый раз переспросим: сегодня за обед, а завтра снова в долг
+function vague(state: AppState, about: Described, t: Target, memory: Memory): boolean {
+  if (debtPerson(state, about, memory)) return true;
+  if (t.kind !== "op" || (t.category !== MISC && t.category !== OTHER_INCOME)) return false;
+  return !t.note.trim() || sameName(about.label, t.note) || noteKey(t.note) === noteKey(about.label);
+}
+
+// Кредит, который выдали в эти дни на эту сумму. Если тело кредита и так прибавляется
+// к счёту, запись о нём уже есть
+export function loanGiven(state: AppState, date: string, kop: number): string | null {
+  const c = (state.credits ?? []).find(
+    (x) => !x.deleted && !x.receivedAffectsBalance && Math.abs(Math.round(x.received * 100) - kop) <= 100 && Math.abs(dayDiff(date, x.receivedDate)) <= 3
+  );
+  return c ? c.name : null;
+}
+
+// Наличные внесли на карту, а по записям столько их не было. Значит, их кто-то дал, и
+// это доход или долг, о котором учёт не знает
+function checkCash(state: AppState, rows: PlanRow[]): void {
+  const cash = state.accounts.find((a) => a.id === "cash" || lower(a.name) === "наличные");
+  if (!cash) return;
+  const isCash = (r: PlanRow) => r.status === "new" && r.target.kind === "transfer" && r.target.otherId === cash.id;
+  const list = rows.filter(isCash).sort((a, b) => (a.row.date < b.row.date ? -1 : a.row.date > b.row.date ? 1 : a.row.kop - b.row.kop));
+  let moved = 0; // снято и внесено в этой же загрузке
+  for (const r of list) {
+    const had = Math.round(accountBalanceAt(state, cash.id, r.row.date) * 100) + moved;
+    if (r.row.kop > 0 && r.row.kop > Math.max(0, had) + SMALL_KOP) r.sure = false;
+    else moved -= r.row.kop;
+  }
+}
+
+// Такой суммы этому человеку ещё не отправляли и не получали от него
+const FAR_MORE = 3;
+const unusual = (r: PlanRow, known: PlaceMemory | undefined) =>
+  r.about.kind === "person" && known !== undefined && Math.abs(r.row.kop) > SMALL_KOP && Math.abs(r.row.kop) > known.max * FAR_MORE;
 
 // Перевод себе без названия банка. Счёт, чья выписка этот день уже показала,
 // не подходит: там нашлась бы вторая строка. Не осталось никого, значит, деньги
@@ -727,6 +776,7 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
   const transfers = new Set(state.operations.filter((o) => o.type === "transfer").map((o) => `op:${o.id}`));
   matchOtherSide(plans, who, (ref) => transfers.has(ref));
   joinEarlier(state, plans, who, linkedBy);
+  joinWaiting(state, plans, who);
 
   const all = plans.flatMap((p) => p.rows);
   // Сбер знает, что это супермаркет, а Яндекс про то же место молчит
@@ -741,7 +791,7 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
   const taken = new Set(plans.map((p) => p.accountId));
   const cache = new Map<string, { target: Target; sure: boolean }>();
   for (const r of all) {
-    if ((r.status !== "new" && r.status !== "old") || r.pair || r.undone || r.target.kind === "join") continue;
+    if ((r.status !== "new" && r.status !== "old") || r.pair || r.undone || r.settles || r.target.kind === "join") continue;
     const key = `${r.accountId}|${r.group}|${r.about.bank ?? ""}`;
     let s = cache.get(key);
     if (!s) {
@@ -761,8 +811,9 @@ export function buildBatch(base: AppState, parts: Part[], apart: ReadonlySet<str
       s = { target: r.about.toSelf ? { kind: "skip" } : plainTarget(r), sure: false };
     }
     r.target = s.target;
-    r.sure = s.sure;
+    r.sure = s.sure && !unusual(r, memory.get(r.group));
   }
+  checkCash(state, all);
   const from = parts.map((p) => p.statement.from).sort()[0] ?? "";
   const to = parts.map((p) => p.statement.to).sort().slice(-1)[0] ?? "";
   if (from && to) assignSubscriptions(state, all, from, to, memory);
@@ -830,10 +881,19 @@ export function targetOf(r: PlanRow, choices: Choices): Target {
   return choices.groups[r.group] ?? r.target;
 }
 
+// Непонятная строка без ответа. В учёт не идёт, о ней спросим. Ответ про место
+// относится к тем строкам, которые были в вопросе. Старые, из времени ручного учёта, в
+// него не входили, у них вопрос свой
+export function isWaiting(r: PlanRow, choices: Choices): boolean {
+  if (r.sure || r.pair || isFixed(r) || choices.rows[r.row.key]) return false;
+  if (r.status === "old") return choices.includeOld;
+  return r.status === "new" && !choices.groups[r.group];
+}
+
 // Попадёт ли строка в учёт отдельной записью
 export function isAdding(r: PlanRow, choices: Choices): boolean {
   if (r.status !== "new" && !(r.status === "old" && choices.includeOld)) return false;
-  return targetOf(r, choices).kind !== "skip";
+  return !isWaiting(r, choices) && targetOf(r, choices).kind !== "skip";
 }
 
 export interface PlanSummary {
@@ -848,6 +908,7 @@ export interface PlanSummary {
   subs: number;
   credits: number;
   transfers: number;
+  asking: number; // ждут ответа и не добавятся
 }
 export function summarize(what: Batch | Pick<Plan, "rows">, choices: Choices): PlanSummary {
   const rows = "plans" in what ? what.plans.flatMap((p) => p.rows) : what.rows;
@@ -863,8 +924,10 @@ export function summarize(what: Batch | Pick<Plan, "rows">, choices: Choices): P
     subs: 0,
     credits: 0,
     transfers: 0,
+    asking: 0,
   };
   for (const r of rows) {
+    if (isWaiting(r, choices)) s.asking++;
     if (r.status === "matched") s.matched++;
     if (r.status === "known") s.known++;
     if (r.status === "old") {

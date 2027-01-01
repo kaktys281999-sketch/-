@@ -81,7 +81,7 @@ export function SpendingBreakdown({
                               ? b.carry > 0
                                 ? `+${formatMoney(b.carry)} перенос`
                                 : `${formatMoney(b.carry)} перерасход`
-                              : `лимит ${formatMoney(b.effective)}`}
+                              : `лимит ${formatMoney(b.effective)}${r.amount - b.spent > 0.5 ? ", платежи отдельно" : ""}`}
                           </span>
                           <span className={over ? "font-medium text-neg" : ""}>
                             {over ? `превышен на ${formatMoney(b.spent - b.effective)}` : `осталось ${formatMoney(b.remaining)}`}

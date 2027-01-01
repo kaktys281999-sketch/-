@@ -158,6 +158,9 @@ const KNOWN: KnownPlace[] = [
   personal(stem("megamarket|мегамаркет|lamoda|ламода|mvideo|м\\.? ?видео|citilink|ситилинк|aliexpress|алиэкспресс|avito|авито|leroy|леруа|lemana|лемана|sportmaster|спортмастер"), "Покупки", MISC),
   personal(word("dns|днс|hoff"), "Покупки", MISC),
   personal(stem("barber|барбер|salon|салон|parikmaher|парикмахер|стрижк"), "Стрижка", MISC),
+  personal(stem("manik(?:yu|iu|u)r|маникюр"), "Маникюр", MISC),
+  personal(stem("cvet|tsvet|цвет(?:ы|оч)|flora|флора|flower|buket|букет"), "Цветы", MISC),
+  personal(stem("tabak|табак|tabach|табач"), "Табак", MISC),
   personal(stem("klinik|клиник|clinic|stomat|стомат|dent(?:a|i)|medic|медиц|medsi"), "Врач", MISC),
   personal(stem("steam|playstation|xbox|cyber|кибер|kiber|компьютерн"), "Игры", MISC),
   personal(word("psn|games?|игры"), "Игры", MISC),
@@ -568,9 +571,40 @@ function orgLabel(raw: string): string {
   return short ? short[0].toUpperCase() + short.slice(1) : "Без имени";
 }
 
+// Под этими словами банк печатает всех подряд: «Пополнение. Система быстрых
+// платежей», «Перевод из T-Bank». Запоминать по ним нечего, вчера это был заказчик, а
+// сегодня друг
+const NAMELESS = /^(?:(?:система быстрых платежей|через сбп|перевод (?:из|в|сбп|без имени|на карту))(?=[\s.]|$)|(?:перевод|пополнение|поступление|списание)$)/;
+export const isNameless = (place: string): boolean => NAMELESS.test(place) && !place.includes("··");
+
+// Вид и имя по одному ключу места. Нужны для записей прошлых загрузок, где кроме
+// ключа ничего не сохранилось
+export function kindOfPlace(place: string): MoveKind {
+  if (place === "наличные") return "cash";
+  if (place === "проценты") return "interest";
+  if (place === "кешбэк") return "cashback";
+  if (place === "комиссия") return "fee";
+  if (/^(?:себе(?:,|$)|между своими счетами|собственные средства)/.test(place)) return "own";
+  if (/^(?:кредит ··|кредитная карта|сплит$|погашени)/.test(place)) return "credit";
+  if (isNameless(place) || /^(?:перевод|договор) /.test(place)) return "other";
+  if (/^\p{L}{2,}(?: \p{L}{2,}){0,2} \p{L}$/u.test(place) && !/^ип /.test(place)) return "person";
+  return "shop";
+}
+
+export function labelOfPlace(place: string, income: boolean): string {
+  const kind = kindOfPlace(place);
+  if (kind === "person") return personLabel(place);
+  if (/^(?:система быстрых платежей|через сбп)/.test(place)) return income ? "Пополнение без имени" : "Перевод без имени";
+  const bank = /^(перевод (?:из|в)|себе,) (.+)$/.exec(place);
+  if (bank) return `${bank[1][0].toUpperCase()}${bank[1].slice(1)} ${title(bank[2])}`;
+  const known = kind === "shop" ? findKnown(place) : undefined;
+  return known?.label ?? (place ? place[0].toUpperCase() + place.slice(1) : "");
+}
+
 // ----- Общие слова и Яндекс -----
-// Лицевой счёт бывает только у квартиры. Сам номер в записи не нужен
-const LODGING = /^(?:оплата|плат[её]ж) по (?:qr )?лс[-\s№]*\d/i;
+// По лицевому счёту платят и за квартиру, и за почту для сайта. Квартиру выдаёт «за
+// период». Сам номер в записи не нужен
+const BY_NUMBER = /^(?:оплата|плат[её]ж) по (?:qr )?лс[-\s№]*\d/i;
 
 function common(t: string, kop: number): Described {
   let m: RegExpExecArray | null;
@@ -592,7 +626,11 @@ function common(t: string, kop: number): Described {
     return { ...d, label: d.label === "Возврат" ? d.label : `Возврат, ${d.label}` };
   }
   // «Оплата по ЛС 5000… за период 202601», «Платеж по QR ЛС-5000…» у Альфы
-  if (LODGING.test(t)) return { kind: "shop", place: "коммуналка", label: "Коммуналка" };
+  if (BY_NUMBER.test(t)) {
+    return /за период/i.test(t)
+      ? { kind: "shop", place: "коммуналка", label: "Коммуналка" }
+      : { kind: "shop", place: "по лицевому счету", label: "По лицевому счёту" };
+  }
   if ((m = /^(?:входящий|исходящий) перевод (?:по )?сбп[\s,]*(.*)$/i.exec(t))) {
     return person(m[1]) ?? shop("other", m[1], "Перевод СБП");
   }
@@ -613,7 +651,7 @@ function common(t: string, kop: number): Described {
     return { kind: "credit", place: placeKey(t).slice(0, 60), label: "Кредит" };
   }
   if (/комисси|(?:^|\s)плата за/i.test(t)) return { kind: "fee", place: "комиссия", label: "Комиссия банка" };
-  if ((m = /^(?:входящий|исходящий)?\s*(?:внутрибанковский )?перевод[\s,]+(.*)$/i.exec(t))) {
+  if ((m = /^(?:входящий|исходящий)?\s*(?:внутрибанковский )?перевод[\s,]+(?:на |от )?(.*)$/i.exec(t))) {
     return person(m[1]) ?? shop("other", m[1], "Перевод");
   }
   return shop("other", t, kop > 0 ? "Поступление" : "Списание");

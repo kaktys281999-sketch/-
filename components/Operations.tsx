@@ -8,25 +8,28 @@ import {
   formatMoney,
   formatDateLong,
   monthKeyFromISO,
-  monthLabel,
+  plural,
 } from "@/lib/format";
 import { Card, Money, SearchField } from "./ui";
 import { OperationForm } from "./OperationForm";
 import { categoryShort } from "@/lib/categoryStyle";
 import { lastImport } from "@/lib/statement/apply";
+import { sameHere, waitingCount } from "@/lib/statement/questions";
 import { AppState } from "@/lib/types";
 
 export function Operations({
   month,
   search,
   onOpenStatement,
+  onOpenQuestions,
 }: {
   month: string;
   onOpenStatement?: () => void;
+  onOpenQuestions?: () => void;
   // внешний запрос поиска (например, из «Куда уходят деньги») с seq для повторов
   search?: { q: string; seq: number };
 }) {
-  const { state, updateOperation, deleteOperation, restoreOperation } =
+  const { state, updateOperation, relabelOperations, deleteOperation, restoreOperation } =
     useStore();
   const [filter, setFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<
@@ -36,6 +39,8 @@ export function Operations({
   const [editing, setEditing] = useState<Operation | null>(null);
   // id недавно удалённой операции — для снэкбара «Отменить»
   const [undoId, setUndoId] = useState<string | null>(null);
+  // поправили одну покупку места, предлагаем поправить остальные такие же
+  const [alike, setAlike] = useState<{ ids: string[]; patch: Pick<Operation, "type" | "category" | "note"> } | null>(null);
 
   // Подхватываем внешний запрос поиска (seq меняется даже при том же тексте)
   useEffect(() => {
@@ -52,6 +57,20 @@ export function Operations({
     const t = setTimeout(() => setUndoId(null), 6000);
     return () => clearTimeout(t);
   }, [undoId]);
+
+  useEffect(() => {
+    if (!alike) return;
+    const t = setTimeout(() => setAlike(null), 12000);
+    return () => clearTimeout(t);
+  }, [alike]);
+
+  function handleSave(was: Operation, op: Omit<Operation, "id">) {
+    const ids = op.type === "transfer" ? [] : sameHere(state, was);
+    const changed = op.type !== was.type || op.category !== was.category || op.note.trim() !== was.note.trim();
+    updateOperation(was.id, op);
+    setEditing(null);
+    setAlike(changed && ids.length ? { ids, patch: { type: op.type, category: op.category, note: op.note } } : null);
+  }
 
   function handleDelete(id: string) {
     deleteOperation(id);
@@ -151,10 +170,7 @@ export function Operations({
             initial={editing}
             submitLabel="Сохранить"
             onCancel={() => setEditing(null)}
-            onSubmit={(op) => {
-              updateOperation(editing.id, op);
-              setEditing(null);
-            }}
+            onSubmit={(op) => handleSave(editing, op)}
           />
         </Card>
         <Card className="!p-0">
@@ -180,6 +196,7 @@ export function Operations({
       />
 
       {!q && onOpenStatement && <StatementRow state={state} onOpen={onOpenStatement} />}
+      {!q && onOpenQuestions && <QuestionsRow state={state} onOpen={onOpenQuestions} />}
 
       {q &&
         (() => {
@@ -314,6 +331,18 @@ export function Operations({
       })}
       </div>
 
+      {alike && !undoId && (
+        <UndoToast
+          message={`Отсюда ещё ${alike.ids.length} ${plural(alike.ids.length, ["такая же", "такие же", "таких же"])}`}
+          actionLabel="Поправить все"
+          onAction={() => {
+            relabelOperations(alike.ids, alike.patch);
+            setAlike(null);
+          }}
+          onClose={() => setAlike(null)}
+        />
+      )}
+
       {undoId && (
         <UndoToast
           message="Операция удалена"
@@ -338,6 +367,22 @@ function StatementRow({ state, onOpen }: { state: AppState; onOpen: () => void }
         <span className="block truncate text-[13px] text-dim">
           {last ? `загружено по ${formatDateLong(last.to)}` : "траты разложатся сами"}
         </span>
+      </span>
+    </button>
+  );
+}
+
+// Операции, которые ждут ответа: в списке их нет, поэтому напоминаем здесь
+function QuestionsRow({ state, onOpen }: { state: AppState; onOpen: () => void }) {
+  const n = useMemo(() => waitingCount(state), [state]);
+  if (!n) return null;
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-1 text-left">
+      <span className="min-w-0 flex-1">
+        <span className="slovo block text-[15px]">
+          {n} {plural(n, ["операция ждёт", "операции ждут", "операций ждут"])} ответа
+        </span>
+        <span className="block truncate text-[13px] text-dim">в списке и в итогах их пока нет</span>
       </span>
     </button>
   );

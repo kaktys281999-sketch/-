@@ -25,7 +25,6 @@ import {
   isSubscriptionPaid,
   subscriptionStatuses,
   subscriptionsDue,
-  suggestSubscriptions,
   expensePace,
   cumulativeSpending,
   categoryBudget,
@@ -47,6 +46,7 @@ import {
   accountWithoutReconciliation,
   accountsNeedingReconciliation,
 } from "./calc";
+import { monthlyPayments, usualSpending } from "./monthly";
 import { mergeStates, pull, push, toPayload, fromPayload, canonicalJson, HubConflictError } from "./sync";
 import { freshDraft, pickToAccount, findRecentDuplicate } from "./draft";
 import { ensureAlfaAccounts } from "./accounts";
@@ -555,18 +555,37 @@ const sPaid = state({
 eq(isSubscriptionPaid(sPaid, "s1", "2026-06"), true, "оплачено в этом месяце");
 eq(subscriptionStatuses(sPaid, "2026-06", "2026-06-10")[0].paid, true, "статус оплачено");
 
-// автоопределение: одинаковая сумма в 2 месяцах → предложение
-const sSugg = state({
-  operations: [
-    op({ category: "Мобильный / подписки", amount: 500, date: "2026-05-12", note: "Netflix" }),
-    op({ category: "Мобильный / подписки", amount: 500, date: "2026-06-12", note: "Netflix" }),
-    op({ category: "Продукты / еда / вода", amount: 700, date: "2026-05-03" }),
-    op({ category: "Продукты / еда / вода", amount: 900, date: "2026-06-03" }), // суммы разные → не подписка
+// план на месяц: подписки, регулярные списания и живые кредиты, карта и доходы не входят
+const sPlan = state({
+  recurring: [
+    sub({ id: "s1", title: "Музыка", amount: 500, dayOfMonth: 5 }),
+    sub({ id: "s2", title: "Выключена", amount: 900, active: false }),
+    sub({ id: "s3", title: "Взнос", amount: 300, dayOfMonth: 20, kind: "auto", type: "expense_work" }),
+    sub({ id: "s4", title: "Зарплата", amount: 90000, kind: "auto", type: "income" }),
+  ],
+  operations: [op({ id: "rec-s1-2026-06", recurringId: "s1", amount: 500, date: "2026-06-05" })],
+  credits: [
+    { id: "k1", name: "Ноутбук", received: 9000, receivedDate: "2026-04-12", payment: 3000, count: 3, paymentDates: ["2026-05-12", "2026-06-12", "2026-07-12"], accountId: "yandex", payments: [{ id: "p", date: "2026-05-12", amount: 3000, accountId: "yandex" }] },
+    { id: "k2", name: "Закрыт", received: 1000, receivedDate: "2026-01-12", payment: 1000, count: 1, paymentDates: ["2026-02-12"], accountId: "yandex", payments: [{ id: "p", date: "2026-02-12", amount: 1000, accountId: "yandex" }] },
   ],
 });
-const sugg = suggestSubscriptions(sSugg);
-eq(sugg.length, 1, "одно предложение");
-eq([sugg[0].note, sugg[0].amount, sugg[0].dayOfMonth, sugg[0].months], ["Netflix", 500, 12, 2], "предложение Netflix");
+eq(monthlyPayments(sPlan, "2026-06").map((p) => [p.title, p.day, p.amount, p.paid ?? null, p.left ?? null]), [["Музыка", 5, 500, true, null], ["Ноутбук", 12, 3000, false, 2], ["Взнос", 20, 300, null, null]], "платежи месяца по дням");
+// обычные траты: три последних полных месяца, подписки и текущий месяц не в счёт
+const sUsual = state({
+  operations: [
+    op({ category: "Продукты / еда / вода", amount: 3000, date: "2026-03-03" }),
+    op({ category: "Продукты / еда / вода", amount: 6000, date: "2026-04-03" }),
+    op({ category: "Продукты / еда / вода", amount: 6040, date: "2026-05-03" }),
+    op({ category: "Продукты / еда / вода", amount: 9999, date: "2026-06-03" }),
+    op({ category: "Мобильный / подписки", amount: 500, date: "2026-05-05", recurringId: "s1" }),
+    op({ type: "income", category: "Прочий доход", amount: 500, date: "2026-05-05" }),
+  ],
+});
+eq(usualSpending(sUsual, "2026-06").map((u) => [u.category, u.amount]), [["Продукты / еда / вода", 5000]], "среднее за месяц, до сотни");
+// лимит категории это обычные траты, аренда и подписки стоят в плане отдельно
+const sLimit = state({ budgets: { "Остальное / разное": 5000 }, operations: [op({ category: "Остальное / разное", amount: 20000, date: "2026-06-01", recurringId: "rent" }), op({ category: "Остальное / разное", amount: 1200, date: "2026-06-02" })] });
+eq([categoryBudget(sLimit, "Остальное / разное", "2026-06").spent, categoryBudget(sLimit, "Остальное / разное", "2026-06").remaining], [1200, 3800], "аренда лимит не съедает");
+eq(usualSpending(state({ operations: sUsual.operations.slice(1, 3) }), "2026-06")[0].amount, 6000, "учёт идёт два месяца, делим на два");
 
 // ---- expensePace ----
 const sp = state({

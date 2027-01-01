@@ -146,16 +146,22 @@ export function selfTransfer(d: Described, who: Owner): boolean | null {
 }
 
 // Люди по телефону. Яндекс печатает и имя, и номер, Т-Банк и Альфа только номер.
-// Когда файлы выбраны вместе, имя находится и для них. Дальше разбора номера не идут
+// Когда файлы выбраны вместе, имя находится и для них. Один и тот же человек бывает
+// «Борис К.» и «Борис Тестович К.», берём полное. Дальше разбора номера не идут
 export function nameByPhone(list: Described[][]): Described[][] {
   const names = new Map<string, Pick<Described, "place" | "label">>();
   for (const d of list.flat()) {
-    if (d.kind === "person" && d.phone && !names.has(d.phone)) names.set(d.phone, { place: d.place, label: d.label });
+    if (d.kind !== "person" || !d.phone) continue;
+    const have = names.get(d.phone);
+    if (!have || d.place.split(" ").length > have.place.split(" ").length) names.set(d.phone, { place: d.place, label: d.label });
   }
   if (!names.size) return list;
+  // имя и буква фамилии те же, значит, это он, а не другой человек с тем же номером
+  const same = (a: string, b: string) => a.split(" ")[0] === b.split(" ")[0] && a.split(" ").pop()![0] === b.split(" ").pop()![0];
   return list.map((about) =>
     about.map((d) => {
-      const known = d.kind === "other" && d.phone ? names.get(d.phone) : undefined;
+      const found = d.phone ? names.get(d.phone) : undefined;
+      const known = found && (d.kind === "other" || (d.kind === "person" && same(d.place, found.place))) ? found : undefined;
       return known ? { ...d, kind: "person" as const, ...known } : d;
     })
   );

@@ -16,6 +16,7 @@ export function NumberInput({
   className = "",
   integer = false,
   commitUnchanged = false,
+  blankZero = false,
 }: {
   value: number;
   onCommit: (n: number) => void;
@@ -25,31 +26,34 @@ export function NumberInput({
   // сохранять и то же самое число, если его ввели заново (сверка остатка:
   // «в банке ровно столько же» — тоже сверка)
   commitUnchanged?: boolean;
+  // ноль значит «не задано», поле тогда пустое
+  blankZero?: boolean;
 }) {
-  const [text, setText] = useState<string>(() => String(value));
+  const shown = (n: number) => (blankZero && !n ? "" : String(n));
+  const [text, setText] = useState<string>(() => shown(value));
   // пока поле в фокусе, внешнее значение не перетирает набираемый текст
   const focused = useRef(false);
   const dirty = useRef(false);
 
   useEffect(() => {
-    if (!focused.current || !dirty.current) setText(String(value));
-  }, [value]);
+    if (!focused.current || !dirty.current) setText(blankZero && !value ? "" : String(value));
+  }, [value, blankZero]);
 
   function commit() {
     if (!dirty.current) {
-      setText(String(value));
+      setText(shown(value));
       return;
     }
     dirty.current = false;
     const t = text.replace(/\s/g, "").replace(",", ".");
-    const parsed = Number(t);
-    if (t === "" || t === "-" || Number.isNaN(parsed)) {
-      setText(String(value));
+    const parsed = t === "" && blankZero ? 0 : Number(t);
+    if ((t === "" && !blankZero) || t === "-" || Number.isNaN(parsed)) {
+      setText(shown(value));
       return;
     }
     const n = integer ? Math.round(parsed) : parsed;
     if (n !== value || commitUnchanged) onCommit(n);
-    else setText(String(value));
+    else setText(shown(value));
   }
 
   return (
